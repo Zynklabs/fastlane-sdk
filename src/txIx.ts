@@ -6,6 +6,8 @@ export const applicableMethods = new Set([
   "/base.Base/ExecuteTx",
   "/core.Core/Transfer",
   "/core.Core/AttestOrder",
+  "/mantle.Mantle/RequestTimelock",
+  "/mantle.Mantle/RevokeTimelock",
 ]);
 
 const TxIxToTransactionInstruction = (ix: TxIx) =>

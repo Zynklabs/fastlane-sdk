@@ -4,6 +4,6 @@ export { DisburseRequest, GetPdaRequest, GetPositionPdaRequest, LPState, TxRespo
 export { BorrowCapacityRequest, BorrowCapacityResponse, BorrowRequest, CbrRequest, CbrResponse, DepositCollateralRequest, DepositRequest, EstimateYieldRequest, EstimateYieldResponse, GetStatsRequest, KaminoTx, RefreshStatsRequest, RepayRequest, StatsResponse, WithdrawRequest } from './kamino.mjs';
 export { AllChains, AllTokens, ChainDetails, GetAllChainsRequest, GetAllTokensRequest, GetChainByIdRequest, GetChainByNameRequest, GetTokenDetailsRequest, TokenDetails } from './evm.mjs';
 export { AnchorBatchRequest, BatchData, CreatePoolRequest, PoolData, ReadBatchRequest, ReadBatchResponse, ReadPoolRequest, ReadPoolResponse } from './tr.mjs';
-export { AdminChange, ExecuteRequest, ExecuteResponse, InitializeRequest, MvaultData, MvaultData_PdvsEntry, Obligation, ProposalData, ReadMvaultRequest, ReadMvaultResponse, ReadProposalsRequest, ReadProposalsResponse, Settlement, SuffixesUpdateRequest, Timelock, TimelockDurationUpdateRequest, TokenAccount, WalletsUpdateRequest } from './mantle.mjs';
+export { AdminChange, ExecuteRequest, ExecuteResponse, InitializeRequest, MvaultData, MvaultData_PdvsEntry, Obligation, ProposalData, ReadMvaultRequest, ReadMvaultResponse, ReadProposalsRequest, ReadProposalsResponse, Settlement, SuffixesUpdateRequest, Timelock, TimelockDurationUpdateRequest, TimelockRequest, TimelockState, TokenAccount, WalletsUpdateRequest } from './mantle.mjs';
 import '@bufbuild/protobuf/wire';
 import 'nice-grpc-common';

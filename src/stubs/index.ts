@@ -128,6 +128,8 @@ export type {
   ExecuteRequest,
   Settlement,
   ExecuteResponse,
+  TimelockRequest,
+  TimelockState,
   WalletsUpdateRequest,
   SuffixesUpdateRequest,
   TimelockDurationUpdateRequest,

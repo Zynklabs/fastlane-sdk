@@ -16,6 +16,7 @@ export const nonRetryables = new Set([
   "AnchorBatch",
   "Initialize",
   "Execute",
+  "RevokeTimelock",
   "ProposeWalletsUpdate",
   "ProposeSuffixesUpdate",
   "ProposeTimelockDurationUpdate",

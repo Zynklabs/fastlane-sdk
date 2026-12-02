@@ -10,6 +10,9 @@ service Mantle {
 
   rpc Execute (ExecuteRequest) returns (ExecuteResponse);
 
+  rpc RequestTimelock (TimelockRequest) returns (TimelockState);
+  rpc RevokeTimelock (TimelockRequest) returns (TimelockState);
+
   rpc ProposeWalletsUpdate (WalletsUpdateRequest) returns (ProposalData);
   rpc ProposeSuffixesUpdate (SuffixesUpdateRequest) returns (ProposalData);
   rpc ProposeTimelockDurationUpdate (TimelockDurationUpdateRequest) returns (ProposalData);
@@ -127,6 +130,24 @@ message ExecuteResponse {
   string merkle_root = 2;
   int64 executed_at = 3;
   repeated Settlement settlements = 4;
+}
+
+// With `wallet`, a whitelisted wallet acts for the partner and the instruction
+// comes back unsigned for it. Only a wallet requests a timelock; without one,
+// the manager revokes it.
+message TimelockRequest {
+  string partner_id = 1;
+  optional string wallet = 2;
+}
+
+// `status` is "unsigned" for an instruction the wallet signs (`ix`) and
+// "revoked" for a timelock the manager revoked (`signature`). `address` is the
+// timelock's.
+message TimelockState {
+  string status = 1;
+  string address = 2;
+  optional base.TxIx ix = 3;
+  optional string signature = 4;
 }
 
 // The manager proposes the admin's update in the admin's Squads multisig,

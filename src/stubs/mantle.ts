@@ -7,7 +7,7 @@
 /* eslint-disable */
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import type { CallContext, CallOptions } from "nice-grpc-common";
-import { Balance, DecodeEventRequest, EventData, Token, tokenFromJSON, tokenToJSON } from "./base";
+import { Balance, DecodeEventRequest, EventData, Token, tokenFromJSON, tokenToJSON, TxIx } from "./base";
 
 export const protobufPackage = "mantle";
 
@@ -143,6 +143,28 @@ export interface ExecuteResponse {
   merkleRoot: string;
   executedAt: number;
   settlements: Settlement[];
+}
+
+/**
+ * With `wallet`, a whitelisted wallet acts for the partner and the instruction
+ * comes back unsigned for it. Only a wallet requests a timelock; without one,
+ * the manager revokes it.
+ */
+export interface TimelockRequest {
+  partnerId: string;
+  wallet?: string | undefined;
+}
+
+/**
+ * `status` is "unsigned" for an instruction the wallet signs (`ix`) and
+ * "revoked" for a timelock the manager revoked (`signature`). `address` is the
+ * timelock's.
+ */
+export interface TimelockState {
+  status: string;
+  address: string;
+  ix?: TxIx | undefined;
+  signature?: string | undefined;
 }
 
 /**
@@ -1661,6 +1683,194 @@ export const ExecuteResponse: MessageFns<ExecuteResponse> = {
   },
 };
 
+function createBaseTimelockRequest(): TimelockRequest {
+  return { partnerId: "", wallet: undefined };
+}
+
+export const TimelockRequest: MessageFns<TimelockRequest> = {
+  encode(message: TimelockRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.partnerId !== "") {
+      writer.uint32(10).string(message.partnerId);
+    }
+    if (message.wallet !== undefined) {
+      writer.uint32(18).string(message.wallet);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): TimelockRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseTimelockRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.partnerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.wallet = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): TimelockRequest {
+    return {
+      partnerId: isSet(object.partnerId)
+        ? globalThis.String(object.partnerId)
+        : isSet(object.partner_id)
+        ? globalThis.String(object.partner_id)
+        : "",
+      wallet: isSet(object.wallet) ? globalThis.String(object.wallet) : undefined,
+    };
+  },
+
+  toJSON(message: TimelockRequest): unknown {
+    const obj: any = {};
+    if (message.partnerId !== "") {
+      obj.partnerId = message.partnerId;
+    }
+    if (message.wallet !== undefined) {
+      obj.wallet = message.wallet;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<TimelockRequest>, I>>(base?: I): TimelockRequest {
+    return TimelockRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<TimelockRequest>, I>>(object: I): TimelockRequest {
+    const message = createBaseTimelockRequest();
+    message.partnerId = object.partnerId ?? "";
+    message.wallet = object.wallet ?? undefined;
+    return message;
+  },
+};
+
+function createBaseTimelockState(): TimelockState {
+  return { status: "", address: "", ix: undefined, signature: undefined };
+}
+
+export const TimelockState: MessageFns<TimelockState> = {
+  encode(message: TimelockState, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.status !== "") {
+      writer.uint32(10).string(message.status);
+    }
+    if (message.address !== "") {
+      writer.uint32(18).string(message.address);
+    }
+    if (message.ix !== undefined) {
+      TxIx.encode(message.ix, writer.uint32(26).fork()).join();
+    }
+    if (message.signature !== undefined) {
+      writer.uint32(34).string(message.signature);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): TimelockState {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseTimelockState();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.status = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.address = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.ix = TxIx.decode(reader, reader.uint32());
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.signature = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): TimelockState {
+    return {
+      status: isSet(object.status) ? globalThis.String(object.status) : "",
+      address: isSet(object.address) ? globalThis.String(object.address) : "",
+      ix: isSet(object.ix) ? TxIx.fromJSON(object.ix) : undefined,
+      signature: isSet(object.signature) ? globalThis.String(object.signature) : undefined,
+    };
+  },
+
+  toJSON(message: TimelockState): unknown {
+    const obj: any = {};
+    if (message.status !== "") {
+      obj.status = message.status;
+    }
+    if (message.address !== "") {
+      obj.address = message.address;
+    }
+    if (message.ix !== undefined) {
+      obj.ix = TxIx.toJSON(message.ix);
+    }
+    if (message.signature !== undefined) {
+      obj.signature = message.signature;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<TimelockState>, I>>(base?: I): TimelockState {
+    return TimelockState.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<TimelockState>, I>>(object: I): TimelockState {
+    const message = createBaseTimelockState();
+    message.status = object.status ?? "";
+    message.address = object.address ?? "";
+    message.ix = (object.ix !== undefined && object.ix !== null) ? TxIx.fromPartial(object.ix) : undefined;
+    message.signature = object.signature ?? undefined;
+    return message;
+  },
+};
+
 function createBaseWalletsUpdateRequest(): WalletsUpdateRequest {
   return { partnerId: "", wallets: [], memo: undefined };
 }
@@ -2258,6 +2468,22 @@ export const MantleDefinition = {
       responseStream: false,
       options: {},
     },
+    requestTimelock: {
+      name: "RequestTimelock",
+      requestType: TimelockRequest as typeof TimelockRequest,
+      requestStream: false,
+      responseType: TimelockState as typeof TimelockState,
+      responseStream: false,
+      options: {},
+    },
+    revokeTimelock: {
+      name: "RevokeTimelock",
+      requestType: TimelockRequest as typeof TimelockRequest,
+      requestStream: false,
+      responseType: TimelockState as typeof TimelockState,
+      responseStream: false,
+      options: {},
+    },
     proposeWalletsUpdate: {
       name: "ProposeWalletsUpdate",
       requestType: WalletsUpdateRequest as typeof WalletsUpdateRequest,
@@ -2308,6 +2534,8 @@ export interface MantleServiceImplementation<CallContextExt = {}> {
     context: CallContext & CallContextExt,
   ): Promise<DeepPartial<ReadMvaultResponse>>;
   execute(request: ExecuteRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ExecuteResponse>>;
+  requestTimelock(request: TimelockRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TimelockState>>;
+  revokeTimelock(request: TimelockRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TimelockState>>;
   proposeWalletsUpdate(
     request: WalletsUpdateRequest,
     context: CallContext & CallContextExt,
@@ -2334,6 +2562,11 @@ export interface MantleClient<CallOptionsExt = {}> {
     options?: CallOptions & CallOptionsExt,
   ): Promise<ReadMvaultResponse>;
   execute(request: DeepPartial<ExecuteRequest>, options?: CallOptions & CallOptionsExt): Promise<ExecuteResponse>;
+  requestTimelock(
+    request: DeepPartial<TimelockRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<TimelockState>;
+  revokeTimelock(request: DeepPartial<TimelockRequest>, options?: CallOptions & CallOptionsExt): Promise<TimelockState>;
   proposeWalletsUpdate(
     request: DeepPartial<WalletsUpdateRequest>,
     options?: CallOptions & CallOptionsExt,
