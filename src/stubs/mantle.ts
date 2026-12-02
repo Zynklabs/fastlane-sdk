@@ -197,6 +197,7 @@ export interface ReadProposalsRequest {
 /**
  * An open proposal of the admin's Squads multisig. `kind` is WALLETS, SUFFIXES
  * or TIMELOCK_DURATION, and the field of that kind holds the new value.
+ * `status` is ACTIVE until enough members approve it, then APPROVED.
  */
 export interface ProposalData {
   txPda: string;
@@ -204,6 +205,7 @@ export interface ProposalData {
   wallets: string[];
   suffixes: string[];
   timelockDuration?: number | undefined;
+  status: string;
 }
 
 /** `multisig` is the admin's Squads multisig, unset for a partner without one. */
@@ -2230,7 +2232,7 @@ export const ReadProposalsRequest: MessageFns<ReadProposalsRequest> = {
 };
 
 function createBaseProposalData(): ProposalData {
-  return { txPda: "", kind: "", wallets: [], suffixes: [], timelockDuration: undefined };
+  return { txPda: "", kind: "", wallets: [], suffixes: [], timelockDuration: undefined, status: "" };
 }
 
 export const ProposalData: MessageFns<ProposalData> = {
@@ -2249,6 +2251,9 @@ export const ProposalData: MessageFns<ProposalData> = {
     }
     if (message.timelockDuration !== undefined) {
       writer.uint32(40).int64(message.timelockDuration);
+    }
+    if (message.status !== "") {
+      writer.uint32(50).string(message.status);
     }
     return writer;
   },
@@ -2300,6 +2305,14 @@ export const ProposalData: MessageFns<ProposalData> = {
           message.timelockDuration = longToNumber(reader.int64());
           continue;
         }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.status = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -2324,6 +2337,7 @@ export const ProposalData: MessageFns<ProposalData> = {
         : isSet(object.timelock_duration)
         ? globalThis.Number(object.timelock_duration)
         : undefined,
+      status: isSet(object.status) ? globalThis.String(object.status) : "",
     };
   },
 
@@ -2344,6 +2358,9 @@ export const ProposalData: MessageFns<ProposalData> = {
     if (message.timelockDuration !== undefined) {
       obj.timelockDuration = Math.round(message.timelockDuration);
     }
+    if (message.status !== "") {
+      obj.status = message.status;
+    }
     return obj;
   },
 
@@ -2357,6 +2374,7 @@ export const ProposalData: MessageFns<ProposalData> = {
     message.wallets = object.wallets?.map((e) => e) || [];
     message.suffixes = object.suffixes?.map((e) => e) || [];
     message.timelockDuration = object.timelockDuration ?? undefined;
+    message.status = object.status ?? "";
     return message;
   },
 };

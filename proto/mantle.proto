@@ -177,12 +177,14 @@ message ReadProposalsRequest {
 
 // An open proposal of the admin's Squads multisig. `kind` is WALLETS, SUFFIXES
 // or TIMELOCK_DURATION, and the field of that kind holds the new value.
+// `status` is ACTIVE until enough members approve it, then APPROVED.
 message ProposalData {
   string tx_pda = 1;
   string kind = 2;
   repeated string wallets = 3;
   repeated string suffixes = 4;
   optional int64 timelock_duration = 5;
+  string status = 6;
 }
 
 // `multisig` is the admin's Squads multisig, unset for a partner without one.

@@ -189,6 +189,7 @@ declare const ReadProposalsRequest: MessageFns<ReadProposalsRequest>;
 /**
  * An open proposal of the admin's Squads multisig. `kind` is WALLETS, SUFFIXES
  * or TIMELOCK_DURATION, and the field of that kind holds the new value.
+ * `status` is ACTIVE until enough members approve it, then APPROVED.
  */
 interface ProposalData {
     txPda: string;
@@ -196,6 +197,7 @@ interface ProposalData {
     wallets: string[];
     suffixes: string[];
     timelockDuration?: number | undefined;
+    status: string;
 }
 declare const ProposalData: MessageFns<ProposalData>;
 /** `multisig` is the admin's Squads multisig, unset for a partner without one. */
