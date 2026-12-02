@@ -7,15 +7,21 @@
 /* eslint-disable */
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import type { CallContext, CallOptions } from "nice-grpc-common";
-import { Balance, DecodeEventRequest, EventData, Token, tokenFromJSON, tokenToJSON, TxIx } from "./base";
+import { Balance, DecodeEventRequest, EventData, Token, tokenFromJSON, tokenToJSON } from "./base";
 
 export const protobufPackage = "mantle";
 
-/** Suffixes name the partner's PDVs: "" for ALM, "::onramp" and "::offramp". */
+/**
+ * Suffixes name the partner's PDVs: "" for ALM, "::onramp" and "::offramp".
+ * `timelock_duration` is required: the seconds a partner waits between
+ * requesting a timelock and withdrawing, 0 for no wait. The mvault's admin is
+ * the program's upgrade authority.
+ */
 export interface InitializeRequest {
   partnerId: string;
   wallets: string[];
   suffixes: string[];
+  timelockDuration?: number | undefined;
 }
 
 export interface ReadMvaultRequest {
@@ -51,6 +57,15 @@ export interface MvaultData {
   pdvs: { [key: string]: string };
   /** The creating transaction, answered by Initialize. */
   signature?: string | undefined;
+  timelockDuration: number;
+  /** The partner's scheduled withdrawal, if a wallet requested one. */
+  timelock?:
+    | Timelock
+    | undefined;
+  /** Who updates `wallets`, `suffixes` and `timelock_duration`, directly. */
+  admin: string;
+  /** A new admin, if one is requested. */
+  adminChange?: AdminChange | undefined;
 }
 
 export interface MvaultData_PdvsEntry {
@@ -58,14 +73,44 @@ export interface MvaultData_PdvsEntry {
   value: string;
 }
 
+/**
+ * A whitelisted wallet's request to withdraw, which it may do from `eta`, a
+ * unix time. A manager run closes it, matured or not.
+ */
+export interface Timelock {
+  address: string;
+  eta: number;
+  authority: string;
+}
+
+/**
+ * A request to replace the admin with `new_admin`. It can be executed from
+ * `eta`, a unix time, or before it once acknowledged.
+ */
+export interface AdminChange {
+  address: string;
+  newAdmin: string;
+  eta: number;
+  requestedBy: string;
+  acknowledgedBy?: string | undefined;
+}
+
+/**
+ * `upgrade_authority` is the program's, which Initialize makes the mvault's
+ * admin. It is unset for a program that cannot be upgraded.
+ */
 export interface ReadMvaultResponse {
   mvault?: MvaultData | undefined;
+  upgradeAuthority?: string | undefined;
 }
 
 export interface ExecuteRequest {
   partnerId: string;
   requestId: string;
-  /** 64 hex characters. */
+  /**
+   * 64 hex characters. The program refuses the mvault's last root, so a repeat
+   * of it is answered with the run that wrote it.
+   */
   merkleRoot: string;
   /**
    * Each listed pair's full outstanding amount: it replaces what the mvault
@@ -73,15 +118,17 @@ export interface ExecuteRequest {
    */
   obligations: Obligation[];
   /**
-   * A whitelisted wallet that receives what is left; the mvault keeps it when
-   * unset.
+   * A whitelisted wallet that receives what is left of each token in the run:
+   * one the mvault still owes in, or listed, even with 0. The mvault keeps it
+   * when unset.
    */
   surplusTo?: string | undefined;
 }
 
 /**
- * UI amounts of `token`. `obligation` is what the pair was owed before the run
- * paid: the amount sent, or what it carried when not listed.
+ * UI amounts of `token`, for each pair the run changed: paid, set or cleared.
+ * `obligation` is what the pair was owed before the run paid: the amount sent,
+ * or what it carried when not listed.
  */
 export interface Settlement {
   suffix: string;
@@ -99,80 +146,52 @@ export interface ExecuteResponse {
 }
 
 /**
- * With `wallet`, a whitelisted wallet acts for the partner and the instruction
- * comes back unsigned for it. Without it, the admin multisig acts through
- * Squads.
+ * The manager proposes the admin's update in the admin's Squads multisig,
+ * whose members approve and execute it there.
  */
 export interface WalletsUpdateRequest {
   partnerId: string;
   wallets: string[];
-  wallet?: string | undefined;
   memo?: string | undefined;
 }
 
 export interface SuffixesUpdateRequest {
   partnerId: string;
   suffixes: string[];
-  wallet?: string | undefined;
   memo?: string | undefined;
 }
 
-/** `wallet` as in WalletsUpdateRequest. Only the admin multisig revokes. */
-export interface RequestActionRequest {
+/** `timelock_duration` is required, as in InitializeRequest. */
+export interface TimelockDurationUpdateRequest {
   partnerId: string;
-  /** WALLETS or SUFFIXES. */
-  kind: string;
-  wallet?: string | undefined;
+  timelockDuration?: number | undefined;
   memo?: string | undefined;
 }
 
-/**
- * `status` is "pending" for a Squads proposal (`tx_pda`) and "unsigned" for an
- * instruction the wallet signs (`ix`). `address` is the request's.
- */
-export interface RequestState {
-  status: string;
-  address: string;
-  txPda?: string | undefined;
-  ix?: TxIx | undefined;
-}
-
-export interface ReadRequestsRequest {
+export interface ReadProposalsRequest {
   partnerId: string;
 }
 
-export interface RequestData {
-  address: string;
-  /** WALLETS or SUFFIXES. */
-  kind: string;
-  requestedByAdmin: boolean;
-  wallets: string[];
-  suffixes: string[];
-}
-
 /**
- * A Squads proposal of the admin multisig, still open. `action` is REQUEST
- * when it asks for `wallets` or `suffixes`, a request that is on chain only
- * once executed, and RESOLVE or REVOKE when it acts on the pending request of
- * `kind`.
+ * An open proposal of the admin's Squads multisig. `kind` is WALLETS, SUFFIXES
+ * or TIMELOCK_DURATION, and the field of that kind holds the new value.
  */
 export interface ProposalData {
   txPda: string;
-  /** WALLETS or SUFFIXES. */
   kind: string;
-  action: string;
   wallets: string[];
   suffixes: string[];
+  timelockDuration?: number | undefined;
 }
 
-export interface ReadRequestsResponse {
-  wallets?: RequestData | undefined;
-  suffixes?: RequestData | undefined;
+/** `multisig` is the admin's Squads multisig, unset for a partner without one. */
+export interface ReadProposalsResponse {
   proposals: ProposalData[];
+  multisig?: string | undefined;
 }
 
 function createBaseInitializeRequest(): InitializeRequest {
-  return { partnerId: "", wallets: [], suffixes: [] };
+  return { partnerId: "", wallets: [], suffixes: [], timelockDuration: undefined };
 }
 
 export const InitializeRequest: MessageFns<InitializeRequest> = {
@@ -185,6 +204,9 @@ export const InitializeRequest: MessageFns<InitializeRequest> = {
     }
     for (const v of message.suffixes) {
       writer.uint32(26).string(v!);
+    }
+    if (message.timelockDuration !== undefined) {
+      writer.uint32(32).int64(message.timelockDuration);
     }
     return writer;
   },
@@ -220,6 +242,14 @@ export const InitializeRequest: MessageFns<InitializeRequest> = {
           message.suffixes.push(reader.string());
           continue;
         }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.timelockDuration = longToNumber(reader.int64());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -238,6 +268,11 @@ export const InitializeRequest: MessageFns<InitializeRequest> = {
         : "",
       wallets: globalThis.Array.isArray(object?.wallets) ? object.wallets.map((e: any) => globalThis.String(e)) : [],
       suffixes: globalThis.Array.isArray(object?.suffixes) ? object.suffixes.map((e: any) => globalThis.String(e)) : [],
+      timelockDuration: isSet(object.timelockDuration)
+        ? globalThis.Number(object.timelockDuration)
+        : isSet(object.timelock_duration)
+        ? globalThis.Number(object.timelock_duration)
+        : undefined,
     };
   },
 
@@ -252,6 +287,9 @@ export const InitializeRequest: MessageFns<InitializeRequest> = {
     if (message.suffixes?.length) {
       obj.suffixes = message.suffixes;
     }
+    if (message.timelockDuration !== undefined) {
+      obj.timelockDuration = Math.round(message.timelockDuration);
+    }
     return obj;
   },
 
@@ -263,6 +301,7 @@ export const InitializeRequest: MessageFns<InitializeRequest> = {
     message.partnerId = object.partnerId ?? "";
     message.wallets = object.wallets?.map((e) => e) || [];
     message.suffixes = object.suffixes?.map((e) => e) || [];
+    message.timelockDuration = object.timelockDuration ?? undefined;
     return message;
   },
 };
@@ -512,6 +551,10 @@ function createBaseMvaultData(): MvaultData {
     balances: [],
     pdvs: {},
     signature: undefined,
+    timelockDuration: 0,
+    timelock: undefined,
+    admin: "",
+    adminChange: undefined,
   };
 }
 
@@ -549,6 +592,18 @@ export const MvaultData: MessageFns<MvaultData> = {
     });
     if (message.signature !== undefined) {
       writer.uint32(90).string(message.signature);
+    }
+    if (message.timelockDuration !== 0) {
+      writer.uint32(96).int64(message.timelockDuration);
+    }
+    if (message.timelock !== undefined) {
+      Timelock.encode(message.timelock, writer.uint32(106).fork()).join();
+    }
+    if (message.admin !== "") {
+      writer.uint32(114).string(message.admin);
+    }
+    if (message.adminChange !== undefined) {
+      AdminChange.encode(message.adminChange, writer.uint32(122).fork()).join();
     }
     return writer;
   },
@@ -651,6 +706,38 @@ export const MvaultData: MessageFns<MvaultData> = {
           message.signature = reader.string();
           continue;
         }
+        case 12: {
+          if (tag !== 96) {
+            break;
+          }
+
+          message.timelockDuration = longToNumber(reader.int64());
+          continue;
+        }
+        case 13: {
+          if (tag !== 106) {
+            break;
+          }
+
+          message.timelock = Timelock.decode(reader, reader.uint32());
+          continue;
+        }
+        case 14: {
+          if (tag !== 114) {
+            break;
+          }
+
+          message.admin = reader.string();
+          continue;
+        }
+        case 15: {
+          if (tag !== 122) {
+            break;
+          }
+
+          message.adminChange = AdminChange.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -697,6 +784,18 @@ export const MvaultData: MessageFns<MvaultData> = {
         )
         : {},
       signature: isSet(object.signature) ? globalThis.String(object.signature) : undefined,
+      timelockDuration: isSet(object.timelockDuration)
+        ? globalThis.Number(object.timelockDuration)
+        : isSet(object.timelock_duration)
+        ? globalThis.Number(object.timelock_duration)
+        : 0,
+      timelock: isSet(object.timelock) ? Timelock.fromJSON(object.timelock) : undefined,
+      admin: isSet(object.admin) ? globalThis.String(object.admin) : "",
+      adminChange: isSet(object.adminChange)
+        ? AdminChange.fromJSON(object.adminChange)
+        : isSet(object.admin_change)
+        ? AdminChange.fromJSON(object.admin_change)
+        : undefined,
     };
   },
 
@@ -741,6 +840,18 @@ export const MvaultData: MessageFns<MvaultData> = {
     if (message.signature !== undefined) {
       obj.signature = message.signature;
     }
+    if (message.timelockDuration !== 0) {
+      obj.timelockDuration = Math.round(message.timelockDuration);
+    }
+    if (message.timelock !== undefined) {
+      obj.timelock = Timelock.toJSON(message.timelock);
+    }
+    if (message.admin !== "") {
+      obj.admin = message.admin;
+    }
+    if (message.adminChange !== undefined) {
+      obj.adminChange = AdminChange.toJSON(message.adminChange);
+    }
     return obj;
   },
 
@@ -768,6 +879,14 @@ export const MvaultData: MessageFns<MvaultData> = {
       {},
     );
     message.signature = object.signature ?? undefined;
+    message.timelockDuration = object.timelockDuration ?? 0;
+    message.timelock = (object.timelock !== undefined && object.timelock !== null)
+      ? Timelock.fromPartial(object.timelock)
+      : undefined;
+    message.admin = object.admin ?? "";
+    message.adminChange = (object.adminChange !== undefined && object.adminChange !== null)
+      ? AdminChange.fromPartial(object.adminChange)
+      : undefined;
     return message;
   },
 };
@@ -848,14 +967,245 @@ export const MvaultData_PdvsEntry: MessageFns<MvaultData_PdvsEntry> = {
   },
 };
 
+function createBaseTimelock(): Timelock {
+  return { address: "", eta: 0, authority: "" };
+}
+
+export const Timelock: MessageFns<Timelock> = {
+  encode(message: Timelock, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.address !== "") {
+      writer.uint32(10).string(message.address);
+    }
+    if (message.eta !== 0) {
+      writer.uint32(16).int64(message.eta);
+    }
+    if (message.authority !== "") {
+      writer.uint32(26).string(message.authority);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): Timelock {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseTimelock();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.address = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.eta = longToNumber(reader.int64());
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.authority = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): Timelock {
+    return {
+      address: isSet(object.address) ? globalThis.String(object.address) : "",
+      eta: isSet(object.eta) ? globalThis.Number(object.eta) : 0,
+      authority: isSet(object.authority) ? globalThis.String(object.authority) : "",
+    };
+  },
+
+  toJSON(message: Timelock): unknown {
+    const obj: any = {};
+    if (message.address !== "") {
+      obj.address = message.address;
+    }
+    if (message.eta !== 0) {
+      obj.eta = Math.round(message.eta);
+    }
+    if (message.authority !== "") {
+      obj.authority = message.authority;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<Timelock>, I>>(base?: I): Timelock {
+    return Timelock.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<Timelock>, I>>(object: I): Timelock {
+    const message = createBaseTimelock();
+    message.address = object.address ?? "";
+    message.eta = object.eta ?? 0;
+    message.authority = object.authority ?? "";
+    return message;
+  },
+};
+
+function createBaseAdminChange(): AdminChange {
+  return { address: "", newAdmin: "", eta: 0, requestedBy: "", acknowledgedBy: undefined };
+}
+
+export const AdminChange: MessageFns<AdminChange> = {
+  encode(message: AdminChange, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.address !== "") {
+      writer.uint32(10).string(message.address);
+    }
+    if (message.newAdmin !== "") {
+      writer.uint32(18).string(message.newAdmin);
+    }
+    if (message.eta !== 0) {
+      writer.uint32(24).int64(message.eta);
+    }
+    if (message.requestedBy !== "") {
+      writer.uint32(34).string(message.requestedBy);
+    }
+    if (message.acknowledgedBy !== undefined) {
+      writer.uint32(42).string(message.acknowledgedBy);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): AdminChange {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseAdminChange();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.address = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.newAdmin = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.eta = longToNumber(reader.int64());
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.requestedBy = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.acknowledgedBy = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): AdminChange {
+    return {
+      address: isSet(object.address) ? globalThis.String(object.address) : "",
+      newAdmin: isSet(object.newAdmin)
+        ? globalThis.String(object.newAdmin)
+        : isSet(object.new_admin)
+        ? globalThis.String(object.new_admin)
+        : "",
+      eta: isSet(object.eta) ? globalThis.Number(object.eta) : 0,
+      requestedBy: isSet(object.requestedBy)
+        ? globalThis.String(object.requestedBy)
+        : isSet(object.requested_by)
+        ? globalThis.String(object.requested_by)
+        : "",
+      acknowledgedBy: isSet(object.acknowledgedBy)
+        ? globalThis.String(object.acknowledgedBy)
+        : isSet(object.acknowledged_by)
+        ? globalThis.String(object.acknowledged_by)
+        : undefined,
+    };
+  },
+
+  toJSON(message: AdminChange): unknown {
+    const obj: any = {};
+    if (message.address !== "") {
+      obj.address = message.address;
+    }
+    if (message.newAdmin !== "") {
+      obj.newAdmin = message.newAdmin;
+    }
+    if (message.eta !== 0) {
+      obj.eta = Math.round(message.eta);
+    }
+    if (message.requestedBy !== "") {
+      obj.requestedBy = message.requestedBy;
+    }
+    if (message.acknowledgedBy !== undefined) {
+      obj.acknowledgedBy = message.acknowledgedBy;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<AdminChange>, I>>(base?: I): AdminChange {
+    return AdminChange.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<AdminChange>, I>>(object: I): AdminChange {
+    const message = createBaseAdminChange();
+    message.address = object.address ?? "";
+    message.newAdmin = object.newAdmin ?? "";
+    message.eta = object.eta ?? 0;
+    message.requestedBy = object.requestedBy ?? "";
+    message.acknowledgedBy = object.acknowledgedBy ?? undefined;
+    return message;
+  },
+};
+
 function createBaseReadMvaultResponse(): ReadMvaultResponse {
-  return { mvault: undefined };
+  return { mvault: undefined, upgradeAuthority: undefined };
 }
 
 export const ReadMvaultResponse: MessageFns<ReadMvaultResponse> = {
   encode(message: ReadMvaultResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.mvault !== undefined) {
       MvaultData.encode(message.mvault, writer.uint32(10).fork()).join();
+    }
+    if (message.upgradeAuthority !== undefined) {
+      writer.uint32(18).string(message.upgradeAuthority);
     }
     return writer;
   },
@@ -875,6 +1225,14 @@ export const ReadMvaultResponse: MessageFns<ReadMvaultResponse> = {
           message.mvault = MvaultData.decode(reader, reader.uint32());
           continue;
         }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.upgradeAuthority = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -885,13 +1243,23 @@ export const ReadMvaultResponse: MessageFns<ReadMvaultResponse> = {
   },
 
   fromJSON(object: any): ReadMvaultResponse {
-    return { mvault: isSet(object.mvault) ? MvaultData.fromJSON(object.mvault) : undefined };
+    return {
+      mvault: isSet(object.mvault) ? MvaultData.fromJSON(object.mvault) : undefined,
+      upgradeAuthority: isSet(object.upgradeAuthority)
+        ? globalThis.String(object.upgradeAuthority)
+        : isSet(object.upgrade_authority)
+        ? globalThis.String(object.upgrade_authority)
+        : undefined,
+    };
   },
 
   toJSON(message: ReadMvaultResponse): unknown {
     const obj: any = {};
     if (message.mvault !== undefined) {
       obj.mvault = MvaultData.toJSON(message.mvault);
+    }
+    if (message.upgradeAuthority !== undefined) {
+      obj.upgradeAuthority = message.upgradeAuthority;
     }
     return obj;
   },
@@ -904,6 +1272,7 @@ export const ReadMvaultResponse: MessageFns<ReadMvaultResponse> = {
     message.mvault = (object.mvault !== undefined && object.mvault !== null)
       ? MvaultData.fromPartial(object.mvault)
       : undefined;
+    message.upgradeAuthority = object.upgradeAuthority ?? undefined;
     return message;
   },
 };
@@ -1293,7 +1662,7 @@ export const ExecuteResponse: MessageFns<ExecuteResponse> = {
 };
 
 function createBaseWalletsUpdateRequest(): WalletsUpdateRequest {
-  return { partnerId: "", wallets: [], wallet: undefined, memo: undefined };
+  return { partnerId: "", wallets: [], memo: undefined };
 }
 
 export const WalletsUpdateRequest: MessageFns<WalletsUpdateRequest> = {
@@ -1304,11 +1673,8 @@ export const WalletsUpdateRequest: MessageFns<WalletsUpdateRequest> = {
     for (const v of message.wallets) {
       writer.uint32(18).string(v!);
     }
-    if (message.wallet !== undefined) {
-      writer.uint32(26).string(message.wallet);
-    }
     if (message.memo !== undefined) {
-      writer.uint32(34).string(message.memo);
+      writer.uint32(26).string(message.memo);
     }
     return writer;
   },
@@ -1341,14 +1707,6 @@ export const WalletsUpdateRequest: MessageFns<WalletsUpdateRequest> = {
             break;
           }
 
-          message.wallet = reader.string();
-          continue;
-        }
-        case 4: {
-          if (tag !== 34) {
-            break;
-          }
-
           message.memo = reader.string();
           continue;
         }
@@ -1369,7 +1727,6 @@ export const WalletsUpdateRequest: MessageFns<WalletsUpdateRequest> = {
         ? globalThis.String(object.partner_id)
         : "",
       wallets: globalThis.Array.isArray(object?.wallets) ? object.wallets.map((e: any) => globalThis.String(e)) : [],
-      wallet: isSet(object.wallet) ? globalThis.String(object.wallet) : undefined,
       memo: isSet(object.memo) ? globalThis.String(object.memo) : undefined,
     };
   },
@@ -1381,9 +1738,6 @@ export const WalletsUpdateRequest: MessageFns<WalletsUpdateRequest> = {
     }
     if (message.wallets?.length) {
       obj.wallets = message.wallets;
-    }
-    if (message.wallet !== undefined) {
-      obj.wallet = message.wallet;
     }
     if (message.memo !== undefined) {
       obj.memo = message.memo;
@@ -1398,14 +1752,13 @@ export const WalletsUpdateRequest: MessageFns<WalletsUpdateRequest> = {
     const message = createBaseWalletsUpdateRequest();
     message.partnerId = object.partnerId ?? "";
     message.wallets = object.wallets?.map((e) => e) || [];
-    message.wallet = object.wallet ?? undefined;
     message.memo = object.memo ?? undefined;
     return message;
   },
 };
 
 function createBaseSuffixesUpdateRequest(): SuffixesUpdateRequest {
-  return { partnerId: "", suffixes: [], wallet: undefined, memo: undefined };
+  return { partnerId: "", suffixes: [], memo: undefined };
 }
 
 export const SuffixesUpdateRequest: MessageFns<SuffixesUpdateRequest> = {
@@ -1416,11 +1769,8 @@ export const SuffixesUpdateRequest: MessageFns<SuffixesUpdateRequest> = {
     for (const v of message.suffixes) {
       writer.uint32(18).string(v!);
     }
-    if (message.wallet !== undefined) {
-      writer.uint32(26).string(message.wallet);
-    }
     if (message.memo !== undefined) {
-      writer.uint32(34).string(message.memo);
+      writer.uint32(26).string(message.memo);
     }
     return writer;
   },
@@ -1453,14 +1803,6 @@ export const SuffixesUpdateRequest: MessageFns<SuffixesUpdateRequest> = {
             break;
           }
 
-          message.wallet = reader.string();
-          continue;
-        }
-        case 4: {
-          if (tag !== 34) {
-            break;
-          }
-
           message.memo = reader.string();
           continue;
         }
@@ -1481,7 +1823,6 @@ export const SuffixesUpdateRequest: MessageFns<SuffixesUpdateRequest> = {
         ? globalThis.String(object.partner_id)
         : "",
       suffixes: globalThis.Array.isArray(object?.suffixes) ? object.suffixes.map((e: any) => globalThis.String(e)) : [],
-      wallet: isSet(object.wallet) ? globalThis.String(object.wallet) : undefined,
       memo: isSet(object.memo) ? globalThis.String(object.memo) : undefined,
     };
   },
@@ -1493,9 +1834,6 @@ export const SuffixesUpdateRequest: MessageFns<SuffixesUpdateRequest> = {
     }
     if (message.suffixes?.length) {
       obj.suffixes = message.suffixes;
-    }
-    if (message.wallet !== undefined) {
-      obj.wallet = message.wallet;
     }
     if (message.memo !== undefined) {
       obj.memo = message.memo;
@@ -1510,37 +1848,33 @@ export const SuffixesUpdateRequest: MessageFns<SuffixesUpdateRequest> = {
     const message = createBaseSuffixesUpdateRequest();
     message.partnerId = object.partnerId ?? "";
     message.suffixes = object.suffixes?.map((e) => e) || [];
-    message.wallet = object.wallet ?? undefined;
     message.memo = object.memo ?? undefined;
     return message;
   },
 };
 
-function createBaseRequestActionRequest(): RequestActionRequest {
-  return { partnerId: "", kind: "", wallet: undefined, memo: undefined };
+function createBaseTimelockDurationUpdateRequest(): TimelockDurationUpdateRequest {
+  return { partnerId: "", timelockDuration: undefined, memo: undefined };
 }
 
-export const RequestActionRequest: MessageFns<RequestActionRequest> = {
-  encode(message: RequestActionRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const TimelockDurationUpdateRequest: MessageFns<TimelockDurationUpdateRequest> = {
+  encode(message: TimelockDurationUpdateRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.partnerId !== "") {
       writer.uint32(10).string(message.partnerId);
     }
-    if (message.kind !== "") {
-      writer.uint32(18).string(message.kind);
-    }
-    if (message.wallet !== undefined) {
-      writer.uint32(26).string(message.wallet);
+    if (message.timelockDuration !== undefined) {
+      writer.uint32(16).int64(message.timelockDuration);
     }
     if (message.memo !== undefined) {
-      writer.uint32(34).string(message.memo);
+      writer.uint32(26).string(message.memo);
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): RequestActionRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): TimelockDurationUpdateRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseRequestActionRequest();
+    const message = createBaseTimelockDurationUpdateRequest();
     while (reader.pos < end) {
       const tag = reader.uint32();
       switch (tag >>> 3) {
@@ -1553,23 +1887,15 @@ export const RequestActionRequest: MessageFns<RequestActionRequest> = {
           continue;
         }
         case 2: {
-          if (tag !== 18) {
+          if (tag !== 16) {
             break;
           }
 
-          message.kind = reader.string();
+          message.timelockDuration = longToNumber(reader.int64());
           continue;
         }
         case 3: {
           if (tag !== 26) {
-            break;
-          }
-
-          message.wallet = reader.string();
-          continue;
-        }
-        case 4: {
-          if (tag !== 34) {
             break;
           }
 
@@ -1585,29 +1911,29 @@ export const RequestActionRequest: MessageFns<RequestActionRequest> = {
     return message;
   },
 
-  fromJSON(object: any): RequestActionRequest {
+  fromJSON(object: any): TimelockDurationUpdateRequest {
     return {
       partnerId: isSet(object.partnerId)
         ? globalThis.String(object.partnerId)
         : isSet(object.partner_id)
         ? globalThis.String(object.partner_id)
         : "",
-      kind: isSet(object.kind) ? globalThis.String(object.kind) : "",
-      wallet: isSet(object.wallet) ? globalThis.String(object.wallet) : undefined,
+      timelockDuration: isSet(object.timelockDuration)
+        ? globalThis.Number(object.timelockDuration)
+        : isSet(object.timelock_duration)
+        ? globalThis.Number(object.timelock_duration)
+        : undefined,
       memo: isSet(object.memo) ? globalThis.String(object.memo) : undefined,
     };
   },
 
-  toJSON(message: RequestActionRequest): unknown {
+  toJSON(message: TimelockDurationUpdateRequest): unknown {
     const obj: any = {};
     if (message.partnerId !== "") {
       obj.partnerId = message.partnerId;
     }
-    if (message.kind !== "") {
-      obj.kind = message.kind;
-    }
-    if (message.wallet !== undefined) {
-      obj.wallet = message.wallet;
+    if (message.timelockDuration !== undefined) {
+      obj.timelockDuration = Math.round(message.timelockDuration);
     }
     if (message.memo !== undefined) {
       obj.memo = message.memo;
@@ -1615,147 +1941,36 @@ export const RequestActionRequest: MessageFns<RequestActionRequest> = {
     return obj;
   },
 
-  create<I extends Exact<DeepPartial<RequestActionRequest>, I>>(base?: I): RequestActionRequest {
-    return RequestActionRequest.fromPartial(base ?? ({} as any));
+  create<I extends Exact<DeepPartial<TimelockDurationUpdateRequest>, I>>(base?: I): TimelockDurationUpdateRequest {
+    return TimelockDurationUpdateRequest.fromPartial(base ?? ({} as any));
   },
-  fromPartial<I extends Exact<DeepPartial<RequestActionRequest>, I>>(object: I): RequestActionRequest {
-    const message = createBaseRequestActionRequest();
+  fromPartial<I extends Exact<DeepPartial<TimelockDurationUpdateRequest>, I>>(
+    object: I,
+  ): TimelockDurationUpdateRequest {
+    const message = createBaseTimelockDurationUpdateRequest();
     message.partnerId = object.partnerId ?? "";
-    message.kind = object.kind ?? "";
-    message.wallet = object.wallet ?? undefined;
+    message.timelockDuration = object.timelockDuration ?? undefined;
     message.memo = object.memo ?? undefined;
     return message;
   },
 };
 
-function createBaseRequestState(): RequestState {
-  return { status: "", address: "", txPda: undefined, ix: undefined };
-}
-
-export const RequestState: MessageFns<RequestState> = {
-  encode(message: RequestState, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.status !== "") {
-      writer.uint32(10).string(message.status);
-    }
-    if (message.address !== "") {
-      writer.uint32(18).string(message.address);
-    }
-    if (message.txPda !== undefined) {
-      writer.uint32(26).string(message.txPda);
-    }
-    if (message.ix !== undefined) {
-      TxIx.encode(message.ix, writer.uint32(34).fork()).join();
-    }
-    return writer;
-  },
-
-  decode(input: BinaryReader | Uint8Array, length?: number): RequestState {
-    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
-    const end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseRequestState();
-    while (reader.pos < end) {
-      const tag = reader.uint32();
-      switch (tag >>> 3) {
-        case 1: {
-          if (tag !== 10) {
-            break;
-          }
-
-          message.status = reader.string();
-          continue;
-        }
-        case 2: {
-          if (tag !== 18) {
-            break;
-          }
-
-          message.address = reader.string();
-          continue;
-        }
-        case 3: {
-          if (tag !== 26) {
-            break;
-          }
-
-          message.txPda = reader.string();
-          continue;
-        }
-        case 4: {
-          if (tag !== 34) {
-            break;
-          }
-
-          message.ix = TxIx.decode(reader, reader.uint32());
-          continue;
-        }
-      }
-      if ((tag & 7) === 4 || tag === 0) {
-        break;
-      }
-      reader.skip(tag & 7);
-    }
-    return message;
-  },
-
-  fromJSON(object: any): RequestState {
-    return {
-      status: isSet(object.status) ? globalThis.String(object.status) : "",
-      address: isSet(object.address) ? globalThis.String(object.address) : "",
-      txPda: isSet(object.txPda)
-        ? globalThis.String(object.txPda)
-        : isSet(object.tx_pda)
-        ? globalThis.String(object.tx_pda)
-        : undefined,
-      ix: isSet(object.ix) ? TxIx.fromJSON(object.ix) : undefined,
-    };
-  },
-
-  toJSON(message: RequestState): unknown {
-    const obj: any = {};
-    if (message.status !== "") {
-      obj.status = message.status;
-    }
-    if (message.address !== "") {
-      obj.address = message.address;
-    }
-    if (message.txPda !== undefined) {
-      obj.txPda = message.txPda;
-    }
-    if (message.ix !== undefined) {
-      obj.ix = TxIx.toJSON(message.ix);
-    }
-    return obj;
-  },
-
-  create<I extends Exact<DeepPartial<RequestState>, I>>(base?: I): RequestState {
-    return RequestState.fromPartial(base ?? ({} as any));
-  },
-  fromPartial<I extends Exact<DeepPartial<RequestState>, I>>(object: I): RequestState {
-    const message = createBaseRequestState();
-    message.status = object.status ?? "";
-    message.address = object.address ?? "";
-    message.txPda = object.txPda ?? undefined;
-    message.ix = (object.ix !== undefined && object.ix !== null) ? TxIx.fromPartial(object.ix) : undefined;
-    return message;
-  },
-};
-
-function createBaseReadRequestsRequest(): ReadRequestsRequest {
+function createBaseReadProposalsRequest(): ReadProposalsRequest {
   return { partnerId: "" };
 }
 
-export const ReadRequestsRequest: MessageFns<ReadRequestsRequest> = {
-  encode(message: ReadRequestsRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const ReadProposalsRequest: MessageFns<ReadProposalsRequest> = {
+  encode(message: ReadProposalsRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.partnerId !== "") {
       writer.uint32(10).string(message.partnerId);
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ReadRequestsRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): ReadProposalsRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseReadRequestsRequest();
+    const message = createBaseReadProposalsRequest();
     while (reader.pos < end) {
       const tag = reader.uint32();
       switch (tag >>> 3) {
@@ -1776,7 +1991,7 @@ export const ReadRequestsRequest: MessageFns<ReadRequestsRequest> = {
     return message;
   },
 
-  fromJSON(object: any): ReadRequestsRequest {
+  fromJSON(object: any): ReadProposalsRequest {
     return {
       partnerId: isSet(object.partnerId)
         ? globalThis.String(object.partnerId)
@@ -1786,7 +2001,7 @@ export const ReadRequestsRequest: MessageFns<ReadRequestsRequest> = {
     };
   },
 
-  toJSON(message: ReadRequestsRequest): unknown {
+  toJSON(message: ReadProposalsRequest): unknown {
     const obj: any = {};
     if (message.partnerId !== "") {
       obj.partnerId = message.partnerId;
@@ -1794,146 +2009,18 @@ export const ReadRequestsRequest: MessageFns<ReadRequestsRequest> = {
     return obj;
   },
 
-  create<I extends Exact<DeepPartial<ReadRequestsRequest>, I>>(base?: I): ReadRequestsRequest {
-    return ReadRequestsRequest.fromPartial(base ?? ({} as any));
+  create<I extends Exact<DeepPartial<ReadProposalsRequest>, I>>(base?: I): ReadProposalsRequest {
+    return ReadProposalsRequest.fromPartial(base ?? ({} as any));
   },
-  fromPartial<I extends Exact<DeepPartial<ReadRequestsRequest>, I>>(object: I): ReadRequestsRequest {
-    const message = createBaseReadRequestsRequest();
+  fromPartial<I extends Exact<DeepPartial<ReadProposalsRequest>, I>>(object: I): ReadProposalsRequest {
+    const message = createBaseReadProposalsRequest();
     message.partnerId = object.partnerId ?? "";
     return message;
   },
 };
 
-function createBaseRequestData(): RequestData {
-  return { address: "", kind: "", requestedByAdmin: false, wallets: [], suffixes: [] };
-}
-
-export const RequestData: MessageFns<RequestData> = {
-  encode(message: RequestData, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.address !== "") {
-      writer.uint32(10).string(message.address);
-    }
-    if (message.kind !== "") {
-      writer.uint32(18).string(message.kind);
-    }
-    if (message.requestedByAdmin !== false) {
-      writer.uint32(24).bool(message.requestedByAdmin);
-    }
-    for (const v of message.wallets) {
-      writer.uint32(34).string(v!);
-    }
-    for (const v of message.suffixes) {
-      writer.uint32(42).string(v!);
-    }
-    return writer;
-  },
-
-  decode(input: BinaryReader | Uint8Array, length?: number): RequestData {
-    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
-    const end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseRequestData();
-    while (reader.pos < end) {
-      const tag = reader.uint32();
-      switch (tag >>> 3) {
-        case 1: {
-          if (tag !== 10) {
-            break;
-          }
-
-          message.address = reader.string();
-          continue;
-        }
-        case 2: {
-          if (tag !== 18) {
-            break;
-          }
-
-          message.kind = reader.string();
-          continue;
-        }
-        case 3: {
-          if (tag !== 24) {
-            break;
-          }
-
-          message.requestedByAdmin = reader.bool();
-          continue;
-        }
-        case 4: {
-          if (tag !== 34) {
-            break;
-          }
-
-          message.wallets.push(reader.string());
-          continue;
-        }
-        case 5: {
-          if (tag !== 42) {
-            break;
-          }
-
-          message.suffixes.push(reader.string());
-          continue;
-        }
-      }
-      if ((tag & 7) === 4 || tag === 0) {
-        break;
-      }
-      reader.skip(tag & 7);
-    }
-    return message;
-  },
-
-  fromJSON(object: any): RequestData {
-    return {
-      address: isSet(object.address) ? globalThis.String(object.address) : "",
-      kind: isSet(object.kind) ? globalThis.String(object.kind) : "",
-      requestedByAdmin: isSet(object.requestedByAdmin)
-        ? globalThis.Boolean(object.requestedByAdmin)
-        : isSet(object.requested_by_admin)
-        ? globalThis.Boolean(object.requested_by_admin)
-        : false,
-      wallets: globalThis.Array.isArray(object?.wallets) ? object.wallets.map((e: any) => globalThis.String(e)) : [],
-      suffixes: globalThis.Array.isArray(object?.suffixes) ? object.suffixes.map((e: any) => globalThis.String(e)) : [],
-    };
-  },
-
-  toJSON(message: RequestData): unknown {
-    const obj: any = {};
-    if (message.address !== "") {
-      obj.address = message.address;
-    }
-    if (message.kind !== "") {
-      obj.kind = message.kind;
-    }
-    if (message.requestedByAdmin !== false) {
-      obj.requestedByAdmin = message.requestedByAdmin;
-    }
-    if (message.wallets?.length) {
-      obj.wallets = message.wallets;
-    }
-    if (message.suffixes?.length) {
-      obj.suffixes = message.suffixes;
-    }
-    return obj;
-  },
-
-  create<I extends Exact<DeepPartial<RequestData>, I>>(base?: I): RequestData {
-    return RequestData.fromPartial(base ?? ({} as any));
-  },
-  fromPartial<I extends Exact<DeepPartial<RequestData>, I>>(object: I): RequestData {
-    const message = createBaseRequestData();
-    message.address = object.address ?? "";
-    message.kind = object.kind ?? "";
-    message.requestedByAdmin = object.requestedByAdmin ?? false;
-    message.wallets = object.wallets?.map((e) => e) || [];
-    message.suffixes = object.suffixes?.map((e) => e) || [];
-    return message;
-  },
-};
-
 function createBaseProposalData(): ProposalData {
-  return { txPda: "", kind: "", action: "", wallets: [], suffixes: [] };
+  return { txPda: "", kind: "", wallets: [], suffixes: [], timelockDuration: undefined };
 }
 
 export const ProposalData: MessageFns<ProposalData> = {
@@ -1944,14 +2031,14 @@ export const ProposalData: MessageFns<ProposalData> = {
     if (message.kind !== "") {
       writer.uint32(18).string(message.kind);
     }
-    if (message.action !== "") {
-      writer.uint32(26).string(message.action);
-    }
     for (const v of message.wallets) {
-      writer.uint32(34).string(v!);
+      writer.uint32(26).string(v!);
     }
     for (const v of message.suffixes) {
-      writer.uint32(42).string(v!);
+      writer.uint32(34).string(v!);
+    }
+    if (message.timelockDuration !== undefined) {
+      writer.uint32(40).int64(message.timelockDuration);
     }
     return writer;
   },
@@ -1984,7 +2071,7 @@ export const ProposalData: MessageFns<ProposalData> = {
             break;
           }
 
-          message.action = reader.string();
+          message.wallets.push(reader.string());
           continue;
         }
         case 4: {
@@ -1992,15 +2079,15 @@ export const ProposalData: MessageFns<ProposalData> = {
             break;
           }
 
-          message.wallets.push(reader.string());
+          message.suffixes.push(reader.string());
           continue;
         }
         case 5: {
-          if (tag !== 42) {
+          if (tag !== 40) {
             break;
           }
 
-          message.suffixes.push(reader.string());
+          message.timelockDuration = longToNumber(reader.int64());
           continue;
         }
       }
@@ -2020,9 +2107,13 @@ export const ProposalData: MessageFns<ProposalData> = {
         ? globalThis.String(object.tx_pda)
         : "",
       kind: isSet(object.kind) ? globalThis.String(object.kind) : "",
-      action: isSet(object.action) ? globalThis.String(object.action) : "",
       wallets: globalThis.Array.isArray(object?.wallets) ? object.wallets.map((e: any) => globalThis.String(e)) : [],
       suffixes: globalThis.Array.isArray(object?.suffixes) ? object.suffixes.map((e: any) => globalThis.String(e)) : [],
+      timelockDuration: isSet(object.timelockDuration)
+        ? globalThis.Number(object.timelockDuration)
+        : isSet(object.timelock_duration)
+        ? globalThis.Number(object.timelock_duration)
+        : undefined,
     };
   },
 
@@ -2034,14 +2125,14 @@ export const ProposalData: MessageFns<ProposalData> = {
     if (message.kind !== "") {
       obj.kind = message.kind;
     }
-    if (message.action !== "") {
-      obj.action = message.action;
-    }
     if (message.wallets?.length) {
       obj.wallets = message.wallets;
     }
     if (message.suffixes?.length) {
       obj.suffixes = message.suffixes;
+    }
+    if (message.timelockDuration !== undefined) {
+      obj.timelockDuration = Math.round(message.timelockDuration);
     }
     return obj;
   },
@@ -2053,35 +2144,32 @@ export const ProposalData: MessageFns<ProposalData> = {
     const message = createBaseProposalData();
     message.txPda = object.txPda ?? "";
     message.kind = object.kind ?? "";
-    message.action = object.action ?? "";
     message.wallets = object.wallets?.map((e) => e) || [];
     message.suffixes = object.suffixes?.map((e) => e) || [];
+    message.timelockDuration = object.timelockDuration ?? undefined;
     return message;
   },
 };
 
-function createBaseReadRequestsResponse(): ReadRequestsResponse {
-  return { wallets: undefined, suffixes: undefined, proposals: [] };
+function createBaseReadProposalsResponse(): ReadProposalsResponse {
+  return { proposals: [], multisig: undefined };
 }
 
-export const ReadRequestsResponse: MessageFns<ReadRequestsResponse> = {
-  encode(message: ReadRequestsResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.wallets !== undefined) {
-      RequestData.encode(message.wallets, writer.uint32(10).fork()).join();
-    }
-    if (message.suffixes !== undefined) {
-      RequestData.encode(message.suffixes, writer.uint32(18).fork()).join();
-    }
+export const ReadProposalsResponse: MessageFns<ReadProposalsResponse> = {
+  encode(message: ReadProposalsResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     for (const v of message.proposals) {
-      ProposalData.encode(v!, writer.uint32(26).fork()).join();
+      ProposalData.encode(v!, writer.uint32(10).fork()).join();
+    }
+    if (message.multisig !== undefined) {
+      writer.uint32(18).string(message.multisig);
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ReadRequestsResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): ReadProposalsResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const end = length === undefined ? reader.len : reader.pos + length;
-    const message = createBaseReadRequestsResponse();
+    const message = createBaseReadProposalsResponse();
     while (reader.pos < end) {
       const tag = reader.uint32();
       switch (tag >>> 3) {
@@ -2090,7 +2178,7 @@ export const ReadRequestsResponse: MessageFns<ReadRequestsResponse> = {
             break;
           }
 
-          message.wallets = RequestData.decode(reader, reader.uint32());
+          message.proposals.push(ProposalData.decode(reader, reader.uint32()));
           continue;
         }
         case 2: {
@@ -2098,15 +2186,7 @@ export const ReadRequestsResponse: MessageFns<ReadRequestsResponse> = {
             break;
           }
 
-          message.suffixes = RequestData.decode(reader, reader.uint32());
-          continue;
-        }
-        case 3: {
-          if (tag !== 26) {
-            break;
-          }
-
-          message.proposals.push(ProposalData.decode(reader, reader.uint32()));
+          message.multisig = reader.string();
           continue;
         }
       }
@@ -2118,42 +2198,33 @@ export const ReadRequestsResponse: MessageFns<ReadRequestsResponse> = {
     return message;
   },
 
-  fromJSON(object: any): ReadRequestsResponse {
+  fromJSON(object: any): ReadProposalsResponse {
     return {
-      wallets: isSet(object.wallets) ? RequestData.fromJSON(object.wallets) : undefined,
-      suffixes: isSet(object.suffixes) ? RequestData.fromJSON(object.suffixes) : undefined,
       proposals: globalThis.Array.isArray(object?.proposals)
         ? object.proposals.map((e: any) => ProposalData.fromJSON(e))
         : [],
+      multisig: isSet(object.multisig) ? globalThis.String(object.multisig) : undefined,
     };
   },
 
-  toJSON(message: ReadRequestsResponse): unknown {
+  toJSON(message: ReadProposalsResponse): unknown {
     const obj: any = {};
-    if (message.wallets !== undefined) {
-      obj.wallets = RequestData.toJSON(message.wallets);
-    }
-    if (message.suffixes !== undefined) {
-      obj.suffixes = RequestData.toJSON(message.suffixes);
-    }
     if (message.proposals?.length) {
       obj.proposals = message.proposals.map((e) => ProposalData.toJSON(e));
+    }
+    if (message.multisig !== undefined) {
+      obj.multisig = message.multisig;
     }
     return obj;
   },
 
-  create<I extends Exact<DeepPartial<ReadRequestsResponse>, I>>(base?: I): ReadRequestsResponse {
-    return ReadRequestsResponse.fromPartial(base ?? ({} as any));
+  create<I extends Exact<DeepPartial<ReadProposalsResponse>, I>>(base?: I): ReadProposalsResponse {
+    return ReadProposalsResponse.fromPartial(base ?? ({} as any));
   },
-  fromPartial<I extends Exact<DeepPartial<ReadRequestsResponse>, I>>(object: I): ReadRequestsResponse {
-    const message = createBaseReadRequestsResponse();
-    message.wallets = (object.wallets !== undefined && object.wallets !== null)
-      ? RequestData.fromPartial(object.wallets)
-      : undefined;
-    message.suffixes = (object.suffixes !== undefined && object.suffixes !== null)
-      ? RequestData.fromPartial(object.suffixes)
-      : undefined;
+  fromPartial<I extends Exact<DeepPartial<ReadProposalsResponse>, I>>(object: I): ReadProposalsResponse {
+    const message = createBaseReadProposalsResponse();
     message.proposals = object.proposals?.map((e) => ProposalData.fromPartial(e)) || [];
+    message.multisig = object.multisig ?? undefined;
     return message;
   },
 };
@@ -2187,43 +2258,35 @@ export const MantleDefinition = {
       responseStream: false,
       options: {},
     },
-    requestWalletsUpdate: {
-      name: "RequestWalletsUpdate",
+    proposeWalletsUpdate: {
+      name: "ProposeWalletsUpdate",
       requestType: WalletsUpdateRequest as typeof WalletsUpdateRequest,
       requestStream: false,
-      responseType: RequestState as typeof RequestState,
+      responseType: ProposalData as typeof ProposalData,
       responseStream: false,
       options: {},
     },
-    requestSuffixesUpdate: {
-      name: "RequestSuffixesUpdate",
+    proposeSuffixesUpdate: {
+      name: "ProposeSuffixesUpdate",
       requestType: SuffixesUpdateRequest as typeof SuffixesUpdateRequest,
       requestStream: false,
-      responseType: RequestState as typeof RequestState,
+      responseType: ProposalData as typeof ProposalData,
       responseStream: false,
       options: {},
     },
-    resolveRequest: {
-      name: "ResolveRequest",
-      requestType: RequestActionRequest as typeof RequestActionRequest,
+    proposeTimelockDurationUpdate: {
+      name: "ProposeTimelockDurationUpdate",
+      requestType: TimelockDurationUpdateRequest as typeof TimelockDurationUpdateRequest,
       requestStream: false,
-      responseType: RequestState as typeof RequestState,
+      responseType: ProposalData as typeof ProposalData,
       responseStream: false,
       options: {},
     },
-    revokeRequest: {
-      name: "RevokeRequest",
-      requestType: RequestActionRequest as typeof RequestActionRequest,
+    readProposals: {
+      name: "ReadProposals",
+      requestType: ReadProposalsRequest as typeof ReadProposalsRequest,
       requestStream: false,
-      responseType: RequestState as typeof RequestState,
-      responseStream: false,
-      options: {},
-    },
-    readRequests: {
-      name: "ReadRequests",
-      requestType: ReadRequestsRequest as typeof ReadRequestsRequest,
-      requestStream: false,
-      responseType: ReadRequestsResponse as typeof ReadRequestsResponse,
+      responseType: ReadProposalsResponse as typeof ReadProposalsResponse,
       responseStream: false,
       options: {},
     },
@@ -2245,26 +2308,22 @@ export interface MantleServiceImplementation<CallContextExt = {}> {
     context: CallContext & CallContextExt,
   ): Promise<DeepPartial<ReadMvaultResponse>>;
   execute(request: ExecuteRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ExecuteResponse>>;
-  requestWalletsUpdate(
+  proposeWalletsUpdate(
     request: WalletsUpdateRequest,
     context: CallContext & CallContextExt,
-  ): Promise<DeepPartial<RequestState>>;
-  requestSuffixesUpdate(
+  ): Promise<DeepPartial<ProposalData>>;
+  proposeSuffixesUpdate(
     request: SuffixesUpdateRequest,
     context: CallContext & CallContextExt,
-  ): Promise<DeepPartial<RequestState>>;
-  resolveRequest(
-    request: RequestActionRequest,
+  ): Promise<DeepPartial<ProposalData>>;
+  proposeTimelockDurationUpdate(
+    request: TimelockDurationUpdateRequest,
     context: CallContext & CallContextExt,
-  ): Promise<DeepPartial<RequestState>>;
-  revokeRequest(
-    request: RequestActionRequest,
+  ): Promise<DeepPartial<ProposalData>>;
+  readProposals(
+    request: ReadProposalsRequest,
     context: CallContext & CallContextExt,
-  ): Promise<DeepPartial<RequestState>>;
-  readRequests(
-    request: ReadRequestsRequest,
-    context: CallContext & CallContextExt,
-  ): Promise<DeepPartial<ReadRequestsResponse>>;
+  ): Promise<DeepPartial<ReadProposalsResponse>>;
   decodeEvent(request: DecodeEventRequest, context: CallContext & CallContextExt): Promise<DeepPartial<EventData>>;
 }
 
@@ -2275,26 +2334,22 @@ export interface MantleClient<CallOptionsExt = {}> {
     options?: CallOptions & CallOptionsExt,
   ): Promise<ReadMvaultResponse>;
   execute(request: DeepPartial<ExecuteRequest>, options?: CallOptions & CallOptionsExt): Promise<ExecuteResponse>;
-  requestWalletsUpdate(
+  proposeWalletsUpdate(
     request: DeepPartial<WalletsUpdateRequest>,
     options?: CallOptions & CallOptionsExt,
-  ): Promise<RequestState>;
-  requestSuffixesUpdate(
+  ): Promise<ProposalData>;
+  proposeSuffixesUpdate(
     request: DeepPartial<SuffixesUpdateRequest>,
     options?: CallOptions & CallOptionsExt,
-  ): Promise<RequestState>;
-  resolveRequest(
-    request: DeepPartial<RequestActionRequest>,
+  ): Promise<ProposalData>;
+  proposeTimelockDurationUpdate(
+    request: DeepPartial<TimelockDurationUpdateRequest>,
     options?: CallOptions & CallOptionsExt,
-  ): Promise<RequestState>;
-  revokeRequest(
-    request: DeepPartial<RequestActionRequest>,
+  ): Promise<ProposalData>;
+  readProposals(
+    request: DeepPartial<ReadProposalsRequest>,
     options?: CallOptions & CallOptionsExt,
-  ): Promise<RequestState>;
-  readRequests(
-    request: DeepPartial<ReadRequestsRequest>,
-    options?: CallOptions & CallOptionsExt,
-  ): Promise<ReadRequestsResponse>;
+  ): Promise<ReadProposalsResponse>;
   decodeEvent(request: DeepPartial<DecodeEventRequest>, options?: CallOptions & CallOptionsExt): Promise<EventData>;
 }
 

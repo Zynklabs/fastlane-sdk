@@ -12,7 +12,7 @@ export { AllChains, AllTokens, ChainDetails, GetAllChainsRequest, GetAllTokensRe
 import { TrClient } from './stubs/tr.js';
 export { AnchorBatchRequest, BatchData, CreatePoolRequest, PoolData, ReadBatchRequest, ReadBatchResponse, ReadPoolRequest, ReadPoolResponse } from './stubs/tr.js';
 import { MantleClient } from './stubs/mantle.js';
-export { ExecuteRequest, ExecuteResponse, InitializeRequest, MvaultData, MvaultData_PdvsEntry, Obligation, ReadMvaultRequest, ReadMvaultResponse, ReadRequestsRequest, ReadRequestsResponse, RequestActionRequest, RequestData, RequestState, Settlement, SuffixesUpdateRequest, TokenAccount, WalletsUpdateRequest } from './stubs/mantle.js';
+export { AdminChange, ExecuteRequest, ExecuteResponse, InitializeRequest, MvaultData, MvaultData_PdvsEntry, Obligation, ProposalData, ReadMvaultRequest, ReadMvaultResponse, ReadProposalsRequest, ReadProposalsResponse, Settlement, SuffixesUpdateRequest, Timelock, TimelockDurationUpdateRequest, TokenAccount, WalletsUpdateRequest } from './stubs/mantle.js';
 import { IOptions } from './interfaces.js';
 import '@bufbuild/protobuf/wire';
 import 'nice-grpc-common';
