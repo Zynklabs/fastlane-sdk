@@ -16,6 +16,10 @@ export const nonRetryables = new Set([
   "AnchorBatch",
   "Initialize",
   "Execute",
+  "RevokeTimelock",
+  "ProposeWalletsUpdate",
+  "ProposeSuffixesUpdate",
+  "ProposeTimelockDurationUpdate",
 ]);
 
 export const delay = (ms: number) => new Promise((res) => setTimeout(res, ms));

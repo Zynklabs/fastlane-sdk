@@ -3,11 +3,17 @@ import { CallOptions, CallContext } from 'nice-grpc-common';
 import { Token, Balance, TxIx, DecodeEventRequest, EventData } from './base.mjs';
 
 declare const protobufPackage = "mantle";
-/** Suffixes name the partner's PDVs: "" for ALM, "::onramp" and "::offramp". */
+/**
+ * Suffixes name the partner's PDVs: "" for ALM, "::onramp" and "::offramp".
+ * `timelock_duration` is required: the seconds a partner waits between
+ * requesting a timelock and withdrawing, 0 for no wait. The mvault's admin is
+ * the program's upgrade authority.
+ */
 interface InitializeRequest {
     partnerId: string;
     wallets: string[];
     suffixes: string[];
+    timelockDuration?: number | undefined;
 }
 declare const InitializeRequest: MessageFns<InitializeRequest>;
 interface ReadMvaultRequest {
@@ -45,6 +51,13 @@ interface MvaultData {
     };
     /** The creating transaction, answered by Initialize. */
     signature?: string | undefined;
+    timelockDuration: number;
+    /** The partner's scheduled withdrawal, if a wallet requested one. */
+    timelock?: Timelock | undefined;
+    /** Who updates `wallets`, `suffixes` and `timelock_duration`, directly. */
+    admin: string;
+    /** A new admin, if one is requested. */
+    adminChange?: AdminChange | undefined;
 }
 declare const MvaultData: MessageFns<MvaultData>;
 interface MvaultData_PdvsEntry {
@@ -52,14 +65,44 @@ interface MvaultData_PdvsEntry {
     value: string;
 }
 declare const MvaultData_PdvsEntry: MessageFns<MvaultData_PdvsEntry>;
+/**
+ * A whitelisted wallet's request to withdraw, which it may do from `eta`, a
+ * unix time. A manager run closes it, matured or not.
+ */
+interface Timelock {
+    address: string;
+    eta: number;
+    authority: string;
+}
+declare const Timelock: MessageFns<Timelock>;
+/**
+ * A request to replace the admin with `new_admin`. It can be executed from
+ * `eta`, a unix time, or before it once acknowledged.
+ */
+interface AdminChange {
+    address: string;
+    newAdmin: string;
+    eta: number;
+    requestedBy: string;
+    acknowledgedBy?: string | undefined;
+}
+declare const AdminChange: MessageFns<AdminChange>;
+/**
+ * `upgrade_authority` is the program's, which Initialize makes the mvault's
+ * admin. It is unset for a program that cannot be upgraded.
+ */
 interface ReadMvaultResponse {
     mvault?: MvaultData | undefined;
+    upgradeAuthority?: string | undefined;
 }
 declare const ReadMvaultResponse: MessageFns<ReadMvaultResponse>;
 interface ExecuteRequest {
     partnerId: string;
     requestId: string;
-    /** 64 hex characters. */
+    /**
+     * 64 hex characters. The program refuses the mvault's last root, so a repeat
+     * of it is answered with the run that wrote it.
+     */
     merkleRoot: string;
     /**
      * Each listed pair's full outstanding amount: it replaces what the mvault
@@ -67,15 +110,17 @@ interface ExecuteRequest {
      */
     obligations: Obligation[];
     /**
-     * A whitelisted wallet that receives what is left; the mvault keeps it when
-     * unset.
+     * A whitelisted wallet that receives what is left of each token in the run:
+     * one the mvault still owes in, or listed, even with 0. The mvault keeps it
+     * when unset.
      */
     surplusTo?: string | undefined;
 }
 declare const ExecuteRequest: MessageFns<ExecuteRequest>;
 /**
- * UI amounts of `token`. `obligation` is what the pair was owed before the run
- * paid: the amount sent, or what it carried when not listed.
+ * UI amounts of `token`, for each pair the run changed: paid, set or cleared.
+ * `obligation` is what the pair was owed before the run paid: the amount sent,
+ * or what it carried when not listed.
  */
 interface Settlement {
     suffix: string;
@@ -94,77 +139,73 @@ interface ExecuteResponse {
 declare const ExecuteResponse: MessageFns<ExecuteResponse>;
 /**
  * With `wallet`, a whitelisted wallet acts for the partner and the instruction
- * comes back unsigned for it. Without it, the admin multisig acts through
- * Squads.
+ * comes back unsigned for it. Only a wallet requests a timelock; without one,
+ * the manager revokes it.
+ */
+interface TimelockRequest {
+    partnerId: string;
+    wallet?: string | undefined;
+}
+declare const TimelockRequest: MessageFns<TimelockRequest>;
+/**
+ * `status` is "unsigned" for an instruction the wallet signs (`ix`) and
+ * "revoked" for a timelock the manager revoked (`signature`). `address` is the
+ * timelock's.
+ */
+interface TimelockState {
+    status: string;
+    address: string;
+    ix?: TxIx | undefined;
+    signature?: string | undefined;
+}
+declare const TimelockState: MessageFns<TimelockState>;
+/**
+ * The manager proposes the admin's update in the admin's Squads multisig,
+ * whose members approve and execute it there.
  */
 interface WalletsUpdateRequest {
     partnerId: string;
     wallets: string[];
-    wallet?: string | undefined;
     memo?: string | undefined;
 }
 declare const WalletsUpdateRequest: MessageFns<WalletsUpdateRequest>;
 interface SuffixesUpdateRequest {
     partnerId: string;
     suffixes: string[];
-    wallet?: string | undefined;
     memo?: string | undefined;
 }
 declare const SuffixesUpdateRequest: MessageFns<SuffixesUpdateRequest>;
-/** `wallet` as in WalletsUpdateRequest. Only the admin multisig revokes. */
-interface RequestActionRequest {
+/** `timelock_duration` is required, as in InitializeRequest. */
+interface TimelockDurationUpdateRequest {
     partnerId: string;
-    /** WALLETS or SUFFIXES. */
-    kind: string;
-    wallet?: string | undefined;
+    timelockDuration?: number | undefined;
     memo?: string | undefined;
 }
-declare const RequestActionRequest: MessageFns<RequestActionRequest>;
-/**
- * `status` is "pending" for a Squads proposal (`tx_pda`) and "unsigned" for an
- * instruction the wallet signs (`ix`). `address` is the request's.
- */
-interface RequestState {
-    status: string;
-    address: string;
-    txPda?: string | undefined;
-    ix?: TxIx | undefined;
-}
-declare const RequestState: MessageFns<RequestState>;
-interface ReadRequestsRequest {
+declare const TimelockDurationUpdateRequest: MessageFns<TimelockDurationUpdateRequest>;
+interface ReadProposalsRequest {
     partnerId: string;
 }
-declare const ReadRequestsRequest: MessageFns<ReadRequestsRequest>;
-interface RequestData {
-    address: string;
-    /** WALLETS or SUFFIXES. */
-    kind: string;
-    requestedByAdmin: boolean;
-    wallets: string[];
-    suffixes: string[];
-}
-declare const RequestData: MessageFns<RequestData>;
+declare const ReadProposalsRequest: MessageFns<ReadProposalsRequest>;
 /**
- * A Squads proposal of the admin multisig, still open. `action` is REQUEST
- * when it asks for `wallets` or `suffixes`, a request that is on chain only
- * once executed, and RESOLVE or REVOKE when it acts on the pending request of
- * `kind`.
+ * An open proposal of the admin's Squads multisig. `kind` is WALLETS, SUFFIXES
+ * or TIMELOCK_DURATION, and the field of that kind holds the new value.
+ * `status` is ACTIVE until enough members approve it, then APPROVED.
  */
 interface ProposalData {
     txPda: string;
-    /** WALLETS or SUFFIXES. */
     kind: string;
-    action: string;
     wallets: string[];
     suffixes: string[];
+    timelockDuration?: number | undefined;
+    status: string;
 }
 declare const ProposalData: MessageFns<ProposalData>;
-interface ReadRequestsResponse {
-    wallets?: RequestData | undefined;
-    suffixes?: RequestData | undefined;
+/** `multisig` is the admin's Squads multisig, unset for a partner without one. */
+interface ReadProposalsResponse {
     proposals: ProposalData[];
+    multisig?: string | undefined;
 }
-declare const ReadRequestsResponse: MessageFns<ReadRequestsResponse>;
+declare const ReadProposalsResponse: MessageFns<ReadProposalsResponse>;
 type MantleDefinition = typeof MantleDefinition;
 declare const MantleDefinition: {
     readonly name: "Mantle";
@@ -194,43 +235,51 @@ declare const MantleDefinition: {
             readonly responseStream: false;
             readonly options: {};
         };
-        readonly requestWalletsUpdate: {
-            readonly name: "RequestWalletsUpdate";
+        readonly requestTimelock: {
+            readonly name: "RequestTimelock";
+            readonly requestType: typeof TimelockRequest;
+            readonly requestStream: false;
+            readonly responseType: typeof TimelockState;
+            readonly responseStream: false;
+            readonly options: {};
+        };
+        readonly revokeTimelock: {
+            readonly name: "RevokeTimelock";
+            readonly requestType: typeof TimelockRequest;
+            readonly requestStream: false;
+            readonly responseType: typeof TimelockState;
+            readonly responseStream: false;
+            readonly options: {};
+        };
+        readonly proposeWalletsUpdate: {
+            readonly name: "ProposeWalletsUpdate";
             readonly requestType: typeof WalletsUpdateRequest;
             readonly requestStream: false;
-            readonly responseType: typeof RequestState;
+            readonly responseType: typeof ProposalData;
             readonly responseStream: false;
             readonly options: {};
         };
-        readonly requestSuffixesUpdate: {
-            readonly name: "RequestSuffixesUpdate";
+        readonly proposeSuffixesUpdate: {
+            readonly name: "ProposeSuffixesUpdate";
             readonly requestType: typeof SuffixesUpdateRequest;
             readonly requestStream: false;
-            readonly responseType: typeof RequestState;
+            readonly responseType: typeof ProposalData;
             readonly responseStream: false;
             readonly options: {};
         };
-        readonly resolveRequest: {
-            readonly name: "ResolveRequest";
-            readonly requestType: typeof RequestActionRequest;
+        readonly proposeTimelockDurationUpdate: {
+            readonly name: "ProposeTimelockDurationUpdate";
+            readonly requestType: typeof TimelockDurationUpdateRequest;
             readonly requestStream: false;
-            readonly responseType: typeof RequestState;
+            readonly responseType: typeof ProposalData;
             readonly responseStream: false;
             readonly options: {};
         };
-        readonly revokeRequest: {
-            readonly name: "RevokeRequest";
-            readonly requestType: typeof RequestActionRequest;
+        readonly readProposals: {
+            readonly name: "ReadProposals";
+            readonly requestType: typeof ReadProposalsRequest;
             readonly requestStream: false;
-            readonly responseType: typeof RequestState;
-            readonly responseStream: false;
-            readonly options: {};
-        };
-        readonly readRequests: {
-            readonly name: "ReadRequests";
-            readonly requestType: typeof ReadRequestsRequest;
-            readonly requestStream: false;
-            readonly responseType: typeof ReadRequestsResponse;
+            readonly responseType: typeof ReadProposalsResponse;
             readonly responseStream: false;
             readonly options: {};
         };
@@ -248,22 +297,24 @@ interface MantleServiceImplementation<CallContextExt = {}> {
     initialize(request: InitializeRequest, context: CallContext & CallContextExt): Promise<DeepPartial<MvaultData>>;
     readMvault(request: ReadMvaultRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ReadMvaultResponse>>;
     execute(request: ExecuteRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ExecuteResponse>>;
-    requestWalletsUpdate(request: WalletsUpdateRequest, context: CallContext & CallContextExt): Promise<DeepPartial<RequestState>>;
-    requestSuffixesUpdate(request: SuffixesUpdateRequest, context: CallContext & CallContextExt): Promise<DeepPartial<RequestState>>;
-    resolveRequest(request: RequestActionRequest, context: CallContext & CallContextExt): Promise<DeepPartial<RequestState>>;
-    revokeRequest(request: RequestActionRequest, context: CallContext & CallContextExt): Promise<DeepPartial<RequestState>>;
-    readRequests(request: ReadRequestsRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ReadRequestsResponse>>;
+    requestTimelock(request: TimelockRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TimelockState>>;
+    revokeTimelock(request: TimelockRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TimelockState>>;
+    proposeWalletsUpdate(request: WalletsUpdateRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ProposalData>>;
+    proposeSuffixesUpdate(request: SuffixesUpdateRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ProposalData>>;
+    proposeTimelockDurationUpdate(request: TimelockDurationUpdateRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ProposalData>>;
+    readProposals(request: ReadProposalsRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ReadProposalsResponse>>;
     decodeEvent(request: DecodeEventRequest, context: CallContext & CallContextExt): Promise<DeepPartial<EventData>>;
 }
 interface MantleClient<CallOptionsExt = {}> {
     initialize(request: DeepPartial<InitializeRequest>, options?: CallOptions & CallOptionsExt): Promise<MvaultData>;
     readMvault(request: DeepPartial<ReadMvaultRequest>, options?: CallOptions & CallOptionsExt): Promise<ReadMvaultResponse>;
     execute(request: DeepPartial<ExecuteRequest>, options?: CallOptions & CallOptionsExt): Promise<ExecuteResponse>;
-    requestWalletsUpdate(request: DeepPartial<WalletsUpdateRequest>, options?: CallOptions & CallOptionsExt): Promise<RequestState>;
-    requestSuffixesUpdate(request: DeepPartial<SuffixesUpdateRequest>, options?: CallOptions & CallOptionsExt): Promise<RequestState>;
-    resolveRequest(request: DeepPartial<RequestActionRequest>, options?: CallOptions & CallOptionsExt): Promise<RequestState>;
-    revokeRequest(request: DeepPartial<RequestActionRequest>, options?: CallOptions & CallOptionsExt): Promise<RequestState>;
-    readRequests(request: DeepPartial<ReadRequestsRequest>, options?: CallOptions & CallOptionsExt): Promise<ReadRequestsResponse>;
+    requestTimelock(request: DeepPartial<TimelockRequest>, options?: CallOptions & CallOptionsExt): Promise<TimelockState>;
+    revokeTimelock(request: DeepPartial<TimelockRequest>, options?: CallOptions & CallOptionsExt): Promise<TimelockState>;
+    proposeWalletsUpdate(request: DeepPartial<WalletsUpdateRequest>, options?: CallOptions & CallOptionsExt): Promise<ProposalData>;
+    proposeSuffixesUpdate(request: DeepPartial<SuffixesUpdateRequest>, options?: CallOptions & CallOptionsExt): Promise<ProposalData>;
+    proposeTimelockDurationUpdate(request: DeepPartial<TimelockDurationUpdateRequest>, options?: CallOptions & CallOptionsExt): Promise<ProposalData>;
+    readProposals(request: DeepPartial<ReadProposalsRequest>, options?: CallOptions & CallOptionsExt): Promise<ReadProposalsResponse>;
     decodeEvent(request: DeepPartial<DecodeEventRequest>, options?: CallOptions & CallOptionsExt): Promise<EventData>;
 }
 type Builtin = Date | Function | Uint8Array | string | number | boolean | undefined;
@@ -285,4 +336,4 @@ interface MessageFns<T> {
     fromPartial<I extends Exact<DeepPartial<T>, I>>(object: I): T;
 }
 
-export { type DeepPartial, type Exact, ExecuteRequest, ExecuteResponse, InitializeRequest, type MantleClient, MantleDefinition, type MantleServiceImplementation, type MessageFns, MvaultData, MvaultData_PdvsEntry, Obligation, ProposalData, ReadMvaultRequest, ReadMvaultResponse, ReadRequestsRequest, ReadRequestsResponse, RequestActionRequest, RequestData, RequestState, Settlement, SuffixesUpdateRequest, TokenAccount, WalletsUpdateRequest, protobufPackage };
+export { AdminChange, type DeepPartial, type Exact, ExecuteRequest, ExecuteResponse, InitializeRequest, type MantleClient, MantleDefinition, type MantleServiceImplementation, type MessageFns, MvaultData, MvaultData_PdvsEntry, Obligation, ProposalData, ReadMvaultRequest, ReadMvaultResponse, ReadProposalsRequest, ReadProposalsResponse, Settlement, SuffixesUpdateRequest, Timelock, TimelockDurationUpdateRequest, TimelockRequest, TimelockState, TokenAccount, WalletsUpdateRequest, protobufPackage };
