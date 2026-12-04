@@ -68,6 +68,8 @@ service Evm {
   rpc RequestWalletUpdate (RequestWalletUpdateRequest) returns (WalletUpdateState);
   rpc ApproveWalletUpdate (WalletUpdateDecisionRequest) returns (WalletUpdateState);
   rpc RejectWalletUpdate (WalletUpdateDecisionRequest) returns (WalletUpdateState);
+  rpc WalletUpdateRequest (GetWalletUpdateRequest) returns (WalletUpdateState);
+  rpc WalletUpdateRequestHash (GetWalletUpdateRequest) returns (WalletUpdateHash);
 
   // TransactionsFacet. Pledge credits principal; disburse only transfers tokens.
   rpc Pledge (PledgeRequest) returns (AccountTxResponse);
@@ -484,6 +486,16 @@ message WalletUpdateState {
   string request_hash = 4;
   repeated string wallets = 5;
   optional string tx_hash = 6;
+}
+
+message GetWalletUpdateRequest {
+  uint32 chain_id = 1;
+  string user_id = 2;
+}
+
+message WalletUpdateHash {
+  string record_key = 1;
+  string request_hash = 2;
 }
 
 message GetTxCostRequest {

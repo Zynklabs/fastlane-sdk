@@ -150,6 +150,8 @@ export type {
   RequestWalletUpdateRequest,
   WalletUpdateDecisionRequest,
   WalletUpdateState,
+  GetWalletUpdateRequest,
+  WalletUpdateHash,
   PledgeRequest,
   DisburseRequest as EvmDisburseRequest,
   AccountTxResponse,

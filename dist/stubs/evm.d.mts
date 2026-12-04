@@ -418,6 +418,16 @@ interface WalletUpdateState {
     txHash?: string | undefined;
 }
 declare const WalletUpdateState: MessageFns<WalletUpdateState>;
+interface GetWalletUpdateRequest {
+    chainId: number;
+    userId: string;
+}
+declare const GetWalletUpdateRequest: MessageFns<GetWalletUpdateRequest>;
+interface WalletUpdateHash {
+    recordKey: string;
+    requestHash: string;
+}
+declare const WalletUpdateHash: MessageFns<WalletUpdateHash>;
 interface GetTxCostRequest {
     chainId: number;
     signature: string;
@@ -774,6 +784,22 @@ declare const EvmDefinition: {
             readonly responseStream: false;
             readonly options: {};
         };
+        readonly walletUpdateRequest: {
+            readonly name: "WalletUpdateRequest";
+            readonly requestType: typeof GetWalletUpdateRequest;
+            readonly requestStream: false;
+            readonly responseType: typeof WalletUpdateState;
+            readonly responseStream: false;
+            readonly options: {};
+        };
+        readonly walletUpdateRequestHash: {
+            readonly name: "WalletUpdateRequestHash";
+            readonly requestType: typeof GetWalletUpdateRequest;
+            readonly requestStream: false;
+            readonly responseType: typeof WalletUpdateHash;
+            readonly responseStream: false;
+            readonly options: {};
+        };
         /** TransactionsFacet. Pledge credits principal; disburse only transfers tokens. */
         readonly pledge: {
             readonly name: "Pledge";
@@ -867,6 +893,8 @@ interface EvmServiceImplementation<CallContextExt = {}> {
     requestWalletUpdate(request: RequestWalletUpdateRequest, context: CallContext & CallContextExt): Promise<DeepPartial<WalletUpdateState>>;
     approveWalletUpdate(request: WalletUpdateDecisionRequest, context: CallContext & CallContextExt): Promise<DeepPartial<WalletUpdateState>>;
     rejectWalletUpdate(request: WalletUpdateDecisionRequest, context: CallContext & CallContextExt): Promise<DeepPartial<WalletUpdateState>>;
+    walletUpdateRequest(request: GetWalletUpdateRequest, context: CallContext & CallContextExt): Promise<DeepPartial<WalletUpdateState>>;
+    walletUpdateRequestHash(request: GetWalletUpdateRequest, context: CallContext & CallContextExt): Promise<DeepPartial<WalletUpdateHash>>;
     /** TransactionsFacet. Pledge credits principal; disburse only transfers tokens. */
     pledge(request: PledgeRequest, context: CallContext & CallContextExt): Promise<DeepPartial<AccountTxResponse>>;
     disburse(request: DisburseRequest, context: CallContext & CallContextExt): Promise<DeepPartial<AccountTxResponse>>;
@@ -931,6 +959,8 @@ interface EvmClient<CallOptionsExt = {}> {
     requestWalletUpdate(request: DeepPartial<RequestWalletUpdateRequest>, options?: CallOptions & CallOptionsExt): Promise<WalletUpdateState>;
     approveWalletUpdate(request: DeepPartial<WalletUpdateDecisionRequest>, options?: CallOptions & CallOptionsExt): Promise<WalletUpdateState>;
     rejectWalletUpdate(request: DeepPartial<WalletUpdateDecisionRequest>, options?: CallOptions & CallOptionsExt): Promise<WalletUpdateState>;
+    walletUpdateRequest(request: DeepPartial<GetWalletUpdateRequest>, options?: CallOptions & CallOptionsExt): Promise<WalletUpdateState>;
+    walletUpdateRequestHash(request: DeepPartial<GetWalletUpdateRequest>, options?: CallOptions & CallOptionsExt): Promise<WalletUpdateHash>;
     /** TransactionsFacet. Pledge credits principal; disburse only transfers tokens. */
     pledge(request: DeepPartial<PledgeRequest>, options?: CallOptions & CallOptionsExt): Promise<AccountTxResponse>;
     disburse(request: DeepPartial<DisburseRequest>, options?: CallOptions & CallOptionsExt): Promise<AccountTxResponse>;
@@ -961,4 +991,4 @@ interface MessageFns<T> {
     fromPartial<I extends Exact<DeepPartial<T>, I>>(object: I): T;
 }
 
-export { AccountTxResponse, AllChains, AllTokens, BeneficiaryRequest, BeneficiaryState, BorrowRequest, CctpRecipient, CctpRecipientDecisionRequest, CctpRecipientUpdateState, ChainDetails, ChainRequest, CliffActionRequest, CliffState, CloseOrderRequest, CloseOrderResponse, CreateOrderRequest, DecodeEventRequest, type DeepPartial, DepositRequest, DisburseRequest, type EvmClient, EvmDefinition, type EvmServiceImplementation, type Exact, FeeDenom, GetAllChainsRequest, GetAllTokensRequest, GetCctpRecipientUpdateRequest, GetChainByIdRequest, GetChainByNameRequest, GetPdaRequest, GetTokenDetailsRequest, GetTxCostRequest, GetWithdrawRequestRequest, type MessageFns, MetaArg, OrderRef, OrderTxResponse, OvaultCctpRecipientRequest, PdaResponse, PledgeRequest, PositionArgs, RegisterUserRequest, RepayRequest, ReplenishOrderRequest, RequestCctpRecipientUpdateRequest, RequestWalletUpdateRequest, RevokeUserRequest, TokenDetails, TokenMintState, TransferRequest, UpdateCliffPeriodRequest, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWhitelistedTokenMintRequest, UserState, UserType, VerifyUserRequest, WalletUpdateDecisionRequest, WalletUpdateState, WhitelistAction, WhitelistState, WithdrawActionRequest, WithdrawRequest, WithdrawState, feeDenomFromJSON, feeDenomToJSON, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };
+export { AccountTxResponse, AllChains, AllTokens, BeneficiaryRequest, BeneficiaryState, BorrowRequest, CctpRecipient, CctpRecipientDecisionRequest, CctpRecipientUpdateState, ChainDetails, ChainRequest, CliffActionRequest, CliffState, CloseOrderRequest, CloseOrderResponse, CreateOrderRequest, DecodeEventRequest, type DeepPartial, DepositRequest, DisburseRequest, type EvmClient, EvmDefinition, type EvmServiceImplementation, type Exact, FeeDenom, GetAllChainsRequest, GetAllTokensRequest, GetCctpRecipientUpdateRequest, GetChainByIdRequest, GetChainByNameRequest, GetPdaRequest, GetTokenDetailsRequest, GetTxCostRequest, GetWalletUpdateRequest, GetWithdrawRequestRequest, type MessageFns, MetaArg, OrderRef, OrderTxResponse, OvaultCctpRecipientRequest, PdaResponse, PledgeRequest, PositionArgs, RegisterUserRequest, RepayRequest, ReplenishOrderRequest, RequestCctpRecipientUpdateRequest, RequestWalletUpdateRequest, RevokeUserRequest, TokenDetails, TokenMintState, TransferRequest, UpdateCliffPeriodRequest, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWhitelistedTokenMintRequest, UserState, UserType, VerifyUserRequest, WalletUpdateDecisionRequest, WalletUpdateHash, WalletUpdateState, WhitelistAction, WhitelistState, WithdrawActionRequest, WithdrawRequest, WithdrawState, feeDenomFromJSON, feeDenomToJSON, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };

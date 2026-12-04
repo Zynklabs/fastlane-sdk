@@ -164,6 +164,8 @@ Fastlane(<endpoint>)
 │   ├─ requestWalletUpdate()
 │   ├─ approveWalletUpdate()
 │   ├─ rejectWalletUpdate()
+│   ├─ walletUpdateRequest()
+│   ├─ walletUpdateRequestHash()
 │   ├─ pledge()
 │   └─ disburse()
 ├─ tr

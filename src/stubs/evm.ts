@@ -506,6 +506,16 @@ export interface WalletUpdateState {
   txHash?: string | undefined;
 }
 
+export interface GetWalletUpdateRequest {
+  chainId: number;
+  userId: string;
+}
+
+export interface WalletUpdateHash {
+  recordKey: string;
+  requestHash: string;
+}
+
 export interface GetTxCostRequest {
   chainId: number;
   signature: string;
@@ -7131,6 +7141,174 @@ export const WalletUpdateState: MessageFns<WalletUpdateState> = {
   },
 };
 
+function createBaseGetWalletUpdateRequest(): GetWalletUpdateRequest {
+  return { chainId: 0, userId: "" };
+}
+
+export const GetWalletUpdateRequest: MessageFns<GetWalletUpdateRequest> = {
+  encode(message: GetWalletUpdateRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.chainId !== 0) {
+      writer.uint32(8).uint32(message.chainId);
+    }
+    if (message.userId !== "") {
+      writer.uint32(18).string(message.userId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetWalletUpdateRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetWalletUpdateRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.chainId = reader.uint32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.userId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetWalletUpdateRequest {
+    return {
+      chainId: isSet(object.chainId)
+        ? globalThis.Number(object.chainId)
+        : isSet(object.chain_id)
+        ? globalThis.Number(object.chain_id)
+        : 0,
+      userId: isSet(object.userId)
+        ? globalThis.String(object.userId)
+        : isSet(object.user_id)
+        ? globalThis.String(object.user_id)
+        : "",
+    };
+  },
+
+  toJSON(message: GetWalletUpdateRequest): unknown {
+    const obj: any = {};
+    if (message.chainId !== 0) {
+      obj.chainId = Math.round(message.chainId);
+    }
+    if (message.userId !== "") {
+      obj.userId = message.userId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<GetWalletUpdateRequest>, I>>(base?: I): GetWalletUpdateRequest {
+    return GetWalletUpdateRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<GetWalletUpdateRequest>, I>>(object: I): GetWalletUpdateRequest {
+    const message = createBaseGetWalletUpdateRequest();
+    message.chainId = object.chainId ?? 0;
+    message.userId = object.userId ?? "";
+    return message;
+  },
+};
+
+function createBaseWalletUpdateHash(): WalletUpdateHash {
+  return { recordKey: "", requestHash: "" };
+}
+
+export const WalletUpdateHash: MessageFns<WalletUpdateHash> = {
+  encode(message: WalletUpdateHash, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.recordKey !== "") {
+      writer.uint32(10).string(message.recordKey);
+    }
+    if (message.requestHash !== "") {
+      writer.uint32(18).string(message.requestHash);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): WalletUpdateHash {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseWalletUpdateHash();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.recordKey = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.requestHash = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): WalletUpdateHash {
+    return {
+      recordKey: isSet(object.recordKey)
+        ? globalThis.String(object.recordKey)
+        : isSet(object.record_key)
+        ? globalThis.String(object.record_key)
+        : "",
+      requestHash: isSet(object.requestHash)
+        ? globalThis.String(object.requestHash)
+        : isSet(object.request_hash)
+        ? globalThis.String(object.request_hash)
+        : "",
+    };
+  },
+
+  toJSON(message: WalletUpdateHash): unknown {
+    const obj: any = {};
+    if (message.recordKey !== "") {
+      obj.recordKey = message.recordKey;
+    }
+    if (message.requestHash !== "") {
+      obj.requestHash = message.requestHash;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<WalletUpdateHash>, I>>(base?: I): WalletUpdateHash {
+    return WalletUpdateHash.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<WalletUpdateHash>, I>>(object: I): WalletUpdateHash {
+    const message = createBaseWalletUpdateHash();
+    message.recordKey = object.recordKey ?? "";
+    message.requestHash = object.requestHash ?? "";
+    return message;
+  },
+};
+
 function createBaseGetTxCostRequest(): GetTxCostRequest {
   return { chainId: 0, signature: "", denom: undefined };
 }
@@ -7671,6 +7849,22 @@ export const EvmDefinition = {
       responseStream: false,
       options: {},
     },
+    walletUpdateRequest: {
+      name: "WalletUpdateRequest",
+      requestType: GetWalletUpdateRequest as typeof GetWalletUpdateRequest,
+      requestStream: false,
+      responseType: WalletUpdateState as typeof WalletUpdateState,
+      responseStream: false,
+      options: {},
+    },
+    walletUpdateRequestHash: {
+      name: "WalletUpdateRequestHash",
+      requestType: GetWalletUpdateRequest as typeof GetWalletUpdateRequest,
+      requestStream: false,
+      responseType: WalletUpdateHash as typeof WalletUpdateHash,
+      responseStream: false,
+      options: {},
+    },
     /** TransactionsFacet. Pledge credits principal; disburse only transfers tokens. */
     pledge: {
       name: "Pledge",
@@ -7852,6 +8046,14 @@ export interface EvmServiceImplementation<CallContextExt = {}> {
     request: WalletUpdateDecisionRequest,
     context: CallContext & CallContextExt,
   ): Promise<DeepPartial<WalletUpdateState>>;
+  walletUpdateRequest(
+    request: GetWalletUpdateRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<WalletUpdateState>>;
+  walletUpdateRequestHash(
+    request: GetWalletUpdateRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<WalletUpdateHash>>;
   /** TransactionsFacet. Pledge credits principal; disburse only transfers tokens. */
   pledge(request: PledgeRequest, context: CallContext & CallContextExt): Promise<DeepPartial<AccountTxResponse>>;
   disburse(request: DisburseRequest, context: CallContext & CallContextExt): Promise<DeepPartial<AccountTxResponse>>;
@@ -8010,6 +8212,14 @@ export interface EvmClient<CallOptionsExt = {}> {
     request: DeepPartial<WalletUpdateDecisionRequest>,
     options?: CallOptions & CallOptionsExt,
   ): Promise<WalletUpdateState>;
+  walletUpdateRequest(
+    request: DeepPartial<GetWalletUpdateRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<WalletUpdateState>;
+  walletUpdateRequestHash(
+    request: DeepPartial<GetWalletUpdateRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<WalletUpdateHash>;
   /** TransactionsFacet. Pledge credits principal; disburse only transfers tokens. */
   pledge(request: DeepPartial<PledgeRequest>, options?: CallOptions & CallOptionsExt): Promise<AccountTxResponse>;
   disburse(request: DeepPartial<DisburseRequest>, options?: CallOptions & CallOptionsExt): Promise<AccountTxResponse>;
