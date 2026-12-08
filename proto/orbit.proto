@@ -23,6 +23,7 @@ service Orbit {
   rpc Repay (RepayRequest) returns (TxResponse);
   rpc Cctp (CctpRequest) returns (TxResponse);
 
+  rpc RedeemCctpFunds (RedeemCctpFundsRequest) returns (RedeemCctpFundsResponse);
   rpc DecodeEvent (base.DecodeEventRequest) returns (base.EventData);
 
   // ── LP / user-management (admin-signed, published via Squads) ────────────
@@ -158,6 +159,26 @@ message CctpRequest {
   optional string partner_id = 12;
   optional string order_id = 13;
   optional string zov_id = 14;
+}
+
+message RedeemCctpFundsRequest {
+  // The raw CCTP message bytes (hex-encoded) from the source chain burn event.
+  string message = 1;
+  // The Circle attestation bytes (hex-encoded) for the message.
+  string attestation = 2;
+  // Expected USDC amount in human units (e.g. "1.5"). Used for post-tx verification only.
+  optional string expected_amount = 3;
+}
+
+message RedeemCctpFundsResponse {
+  string signature = 1;
+  string mint_recipient = 2;
+  string amount = 3;
+  uint32 source_domain = 4;
+  string balance_before = 5;
+  string balance_after = 6;
+  string balance_increase = 7;
+  string status = 8;
 }
 
 message TxResponse {

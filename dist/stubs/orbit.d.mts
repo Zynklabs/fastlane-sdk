@@ -141,6 +141,26 @@ interface CctpRequest {
     zovId?: string | undefined;
 }
 declare const CctpRequest: MessageFns<CctpRequest>;
+interface RedeemCctpFundsRequest {
+    /** The raw CCTP message bytes (hex-encoded) from the source chain burn event. */
+    message: string;
+    /** The Circle attestation bytes (hex-encoded) for the message. */
+    attestation: string;
+    /** Expected USDC amount in human units (e.g. "1.5"). Used for post-tx verification only. */
+    expectedAmount?: string | undefined;
+}
+declare const RedeemCctpFundsRequest: MessageFns<RedeemCctpFundsRequest>;
+interface RedeemCctpFundsResponse {
+    signature: string;
+    mintRecipient: string;
+    amount: string;
+    sourceDomain: number;
+    balanceBefore: string;
+    balanceAfter: string;
+    balanceIncrease: string;
+    status: string;
+}
+declare const RedeemCctpFundsResponse: MessageFns<RedeemCctpFundsResponse>;
 interface TxResponse {
     orderId: string;
     signature: string;
@@ -357,6 +377,14 @@ declare const OrbitDefinition: {
             readonly responseStream: false;
             readonly options: {};
         };
+        readonly redeemCctpFunds: {
+            readonly name: "RedeemCctpFunds";
+            readonly requestType: typeof RedeemCctpFundsRequest;
+            readonly requestStream: false;
+            readonly responseType: typeof RedeemCctpFundsResponse;
+            readonly responseStream: false;
+            readonly options: {};
+        };
         readonly decodeEvent: {
             readonly name: "DecodeEvent";
             readonly requestType: typeof DecodeEventRequest;
@@ -456,6 +484,7 @@ interface OrbitServiceImplementation<CallContextExt = {}> {
     borrow(request: BorrowRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TxResponse>>;
     repay(request: RepayRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TxResponse>>;
     cctp(request: CctpRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TxResponse>>;
+    redeemCctpFunds(request: RedeemCctpFundsRequest, context: CallContext & CallContextExt): Promise<DeepPartial<RedeemCctpFundsResponse>>;
     decodeEvent(request: DecodeEventRequest, context: CallContext & CallContextExt): Promise<DeepPartial<EventData>>;
     /** ── LP / user-management (admin-signed, published via Squads) ──────────── */
     verifyUser(request: VerifyUserRequest, context: CallContext & CallContextExt): Promise<DeepPartial<LPState>>;
@@ -484,6 +513,7 @@ interface OrbitClient<CallOptionsExt = {}> {
     borrow(request: DeepPartial<BorrowRequest>, options?: CallOptions & CallOptionsExt): Promise<TxResponse>;
     repay(request: DeepPartial<RepayRequest>, options?: CallOptions & CallOptionsExt): Promise<TxResponse>;
     cctp(request: DeepPartial<CctpRequest>, options?: CallOptions & CallOptionsExt): Promise<TxResponse>;
+    redeemCctpFunds(request: DeepPartial<RedeemCctpFundsRequest>, options?: CallOptions & CallOptionsExt): Promise<RedeemCctpFundsResponse>;
     decodeEvent(request: DeepPartial<DecodeEventRequest>, options?: CallOptions & CallOptionsExt): Promise<EventData>;
     /** ── LP / user-management (admin-signed, published via Squads) ──────────── */
     verifyUser(request: DeepPartial<VerifyUserRequest>, options?: CallOptions & CallOptionsExt): Promise<LPState>;
@@ -515,4 +545,4 @@ interface MessageFns<T> {
     fromPartial<I extends Exact<DeepPartial<T>, I>>(object: I): T;
 }
 
-export { ApproveWithdrawRequest, BorrowRequest, CctpRecipient, CctpRequest, type DeepPartial, DisburseRequest, type Exact, GetPdaRequest, GetPositionPdaRequest, LPState, type MessageFns, MetaArg, type OrbitClient, OrbitDefinition, type OrbitServiceImplementation, OrderData, PdaResponse, PledgeRequest, PositionAccountData, PositionArgs, PositionData, RegisterUserRequest, RejectWithdrawRequest, RepayRequest, RevokeRequest, TxResponse, UpdateCliffPeriodRequest, UpdateCliffPeriodRequestData, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWalletsRequest, UserType, VerifyUserRequest, WhitelistAction, WithdrawRequestData, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };
+export { ApproveWithdrawRequest, BorrowRequest, CctpRecipient, CctpRequest, type DeepPartial, DisburseRequest, type Exact, GetPdaRequest, GetPositionPdaRequest, LPState, type MessageFns, MetaArg, type OrbitClient, OrbitDefinition, type OrbitServiceImplementation, OrderData, PdaResponse, PledgeRequest, PositionAccountData, PositionArgs, PositionData, RedeemCctpFundsRequest, RedeemCctpFundsResponse, RegisterUserRequest, RejectWithdrawRequest, RepayRequest, RevokeRequest, TxResponse, UpdateCliffPeriodRequest, UpdateCliffPeriodRequestData, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWalletsRequest, UserType, VerifyUserRequest, WhitelistAction, WithdrawRequestData, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };

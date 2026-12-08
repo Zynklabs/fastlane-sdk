@@ -216,6 +216,26 @@ export interface CctpRequest {
   zovId?: string | undefined;
 }
 
+export interface RedeemCctpFundsRequest {
+  /** The raw CCTP message bytes (hex-encoded) from the source chain burn event. */
+  message: string;
+  /** The Circle attestation bytes (hex-encoded) for the message. */
+  attestation: string;
+  /** Expected USDC amount in human units (e.g. "1.5"). Used for post-tx verification only. */
+  expectedAmount?: string | undefined;
+}
+
+export interface RedeemCctpFundsResponse {
+  signature: string;
+  mintRecipient: string;
+  amount: string;
+  sourceDomain: number;
+  balanceBefore: string;
+  balanceAfter: string;
+  balanceIncrease: string;
+  status: string;
+}
+
 export interface TxResponse {
   orderId: string;
   signature: string;
@@ -2277,6 +2297,303 @@ export const CctpRequest: MessageFns<CctpRequest> = {
   },
 };
 
+function createBaseRedeemCctpFundsRequest(): RedeemCctpFundsRequest {
+  return { message: "", attestation: "", expectedAmount: undefined };
+}
+
+export const RedeemCctpFundsRequest: MessageFns<RedeemCctpFundsRequest> = {
+  encode(message: RedeemCctpFundsRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.message !== "") {
+      writer.uint32(10).string(message.message);
+    }
+    if (message.attestation !== "") {
+      writer.uint32(18).string(message.attestation);
+    }
+    if (message.expectedAmount !== undefined) {
+      writer.uint32(26).string(message.expectedAmount);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RedeemCctpFundsRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRedeemCctpFundsRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.message = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.attestation = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.expectedAmount = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RedeemCctpFundsRequest {
+    return {
+      message: isSet(object.message) ? globalThis.String(object.message) : "",
+      attestation: isSet(object.attestation) ? globalThis.String(object.attestation) : "",
+      expectedAmount: isSet(object.expectedAmount)
+        ? globalThis.String(object.expectedAmount)
+        : isSet(object.expected_amount)
+        ? globalThis.String(object.expected_amount)
+        : undefined,
+    };
+  },
+
+  toJSON(message: RedeemCctpFundsRequest): unknown {
+    const obj: any = {};
+    if (message.message !== "") {
+      obj.message = message.message;
+    }
+    if (message.attestation !== "") {
+      obj.attestation = message.attestation;
+    }
+    if (message.expectedAmount !== undefined) {
+      obj.expectedAmount = message.expectedAmount;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<RedeemCctpFundsRequest>, I>>(base?: I): RedeemCctpFundsRequest {
+    return RedeemCctpFundsRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<RedeemCctpFundsRequest>, I>>(object: I): RedeemCctpFundsRequest {
+    const message = createBaseRedeemCctpFundsRequest();
+    message.message = object.message ?? "";
+    message.attestation = object.attestation ?? "";
+    message.expectedAmount = object.expectedAmount ?? undefined;
+    return message;
+  },
+};
+
+function createBaseRedeemCctpFundsResponse(): RedeemCctpFundsResponse {
+  return {
+    signature: "",
+    mintRecipient: "",
+    amount: "",
+    sourceDomain: 0,
+    balanceBefore: "",
+    balanceAfter: "",
+    balanceIncrease: "",
+    status: "",
+  };
+}
+
+export const RedeemCctpFundsResponse: MessageFns<RedeemCctpFundsResponse> = {
+  encode(message: RedeemCctpFundsResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.signature !== "") {
+      writer.uint32(10).string(message.signature);
+    }
+    if (message.mintRecipient !== "") {
+      writer.uint32(18).string(message.mintRecipient);
+    }
+    if (message.amount !== "") {
+      writer.uint32(26).string(message.amount);
+    }
+    if (message.sourceDomain !== 0) {
+      writer.uint32(32).uint32(message.sourceDomain);
+    }
+    if (message.balanceBefore !== "") {
+      writer.uint32(42).string(message.balanceBefore);
+    }
+    if (message.balanceAfter !== "") {
+      writer.uint32(50).string(message.balanceAfter);
+    }
+    if (message.balanceIncrease !== "") {
+      writer.uint32(58).string(message.balanceIncrease);
+    }
+    if (message.status !== "") {
+      writer.uint32(66).string(message.status);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RedeemCctpFundsResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRedeemCctpFundsResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.signature = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.mintRecipient = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.amount = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.sourceDomain = reader.uint32();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.balanceBefore = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.balanceAfter = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.balanceIncrease = reader.string();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.status = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RedeemCctpFundsResponse {
+    return {
+      signature: isSet(object.signature) ? globalThis.String(object.signature) : "",
+      mintRecipient: isSet(object.mintRecipient)
+        ? globalThis.String(object.mintRecipient)
+        : isSet(object.mint_recipient)
+        ? globalThis.String(object.mint_recipient)
+        : "",
+      amount: isSet(object.amount) ? globalThis.String(object.amount) : "",
+      sourceDomain: isSet(object.sourceDomain)
+        ? globalThis.Number(object.sourceDomain)
+        : isSet(object.source_domain)
+        ? globalThis.Number(object.source_domain)
+        : 0,
+      balanceBefore: isSet(object.balanceBefore)
+        ? globalThis.String(object.balanceBefore)
+        : isSet(object.balance_before)
+        ? globalThis.String(object.balance_before)
+        : "",
+      balanceAfter: isSet(object.balanceAfter)
+        ? globalThis.String(object.balanceAfter)
+        : isSet(object.balance_after)
+        ? globalThis.String(object.balance_after)
+        : "",
+      balanceIncrease: isSet(object.balanceIncrease)
+        ? globalThis.String(object.balanceIncrease)
+        : isSet(object.balance_increase)
+        ? globalThis.String(object.balance_increase)
+        : "",
+      status: isSet(object.status) ? globalThis.String(object.status) : "",
+    };
+  },
+
+  toJSON(message: RedeemCctpFundsResponse): unknown {
+    const obj: any = {};
+    if (message.signature !== "") {
+      obj.signature = message.signature;
+    }
+    if (message.mintRecipient !== "") {
+      obj.mintRecipient = message.mintRecipient;
+    }
+    if (message.amount !== "") {
+      obj.amount = message.amount;
+    }
+    if (message.sourceDomain !== 0) {
+      obj.sourceDomain = Math.round(message.sourceDomain);
+    }
+    if (message.balanceBefore !== "") {
+      obj.balanceBefore = message.balanceBefore;
+    }
+    if (message.balanceAfter !== "") {
+      obj.balanceAfter = message.balanceAfter;
+    }
+    if (message.balanceIncrease !== "") {
+      obj.balanceIncrease = message.balanceIncrease;
+    }
+    if (message.status !== "") {
+      obj.status = message.status;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<RedeemCctpFundsResponse>, I>>(base?: I): RedeemCctpFundsResponse {
+    return RedeemCctpFundsResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<RedeemCctpFundsResponse>, I>>(object: I): RedeemCctpFundsResponse {
+    const message = createBaseRedeemCctpFundsResponse();
+    message.signature = object.signature ?? "";
+    message.mintRecipient = object.mintRecipient ?? "";
+    message.amount = object.amount ?? "";
+    message.sourceDomain = object.sourceDomain ?? 0;
+    message.balanceBefore = object.balanceBefore ?? "";
+    message.balanceAfter = object.balanceAfter ?? "";
+    message.balanceIncrease = object.balanceIncrease ?? "";
+    message.status = object.status ?? "";
+    return message;
+  },
+};
+
 function createBaseTxResponse(): TxResponse {
   return { orderId: "", signature: "", position: 0, orderTracker: "" };
 }
@@ -3670,6 +3987,14 @@ export const OrbitDefinition = {
       responseStream: false,
       options: {},
     },
+    redeemCctpFunds: {
+      name: "RedeemCctpFunds",
+      requestType: RedeemCctpFundsRequest as typeof RedeemCctpFundsRequest,
+      requestStream: false,
+      responseType: RedeemCctpFundsResponse as typeof RedeemCctpFundsResponse,
+      responseStream: false,
+      options: {},
+    },
     decodeEvent: {
       name: "DecodeEvent",
       requestType: DecodeEventRequest as typeof DecodeEventRequest,
@@ -3788,6 +4113,10 @@ export interface OrbitServiceImplementation<CallContextExt = {}> {
   borrow(request: BorrowRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TxResponse>>;
   repay(request: RepayRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TxResponse>>;
   cctp(request: CctpRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TxResponse>>;
+  redeemCctpFunds(
+    request: RedeemCctpFundsRequest,
+    context: CallContext & CallContextExt,
+  ): Promise<DeepPartial<RedeemCctpFundsResponse>>;
   decodeEvent(request: DecodeEventRequest, context: CallContext & CallContextExt): Promise<DeepPartial<EventData>>;
   /** ── LP / user-management (admin-signed, published via Squads) ──────────── */
   verifyUser(request: VerifyUserRequest, context: CallContext & CallContextExt): Promise<DeepPartial<LPState>>;
@@ -3847,6 +4176,10 @@ export interface OrbitClient<CallOptionsExt = {}> {
   borrow(request: DeepPartial<BorrowRequest>, options?: CallOptions & CallOptionsExt): Promise<TxResponse>;
   repay(request: DeepPartial<RepayRequest>, options?: CallOptions & CallOptionsExt): Promise<TxResponse>;
   cctp(request: DeepPartial<CctpRequest>, options?: CallOptions & CallOptionsExt): Promise<TxResponse>;
+  redeemCctpFunds(
+    request: DeepPartial<RedeemCctpFundsRequest>,
+    options?: CallOptions & CallOptionsExt,
+  ): Promise<RedeemCctpFundsResponse>;
   decodeEvent(request: DeepPartial<DecodeEventRequest>, options?: CallOptions & CallOptionsExt): Promise<EventData>;
   /** ── LP / user-management (admin-signed, published via Squads) ──────────── */
   verifyUser(request: DeepPartial<VerifyUserRequest>, options?: CallOptions & CallOptionsExt): Promise<LPState>;
