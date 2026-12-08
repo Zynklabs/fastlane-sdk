@@ -82,8 +82,8 @@ service Evm {
   // Same result as Solana decodeEvent. `signature` is the transaction hash.
   rpc DecodeEvent (DecodeEventRequest) returns (base.EventData);
 
-  // CCTP V2 destination mint. Polls Circle Iris for the attestation, then
-  // calls MessageTransmitterV2.receiveMessage on the destination chain.
+  // CCTP V2 destination mint. Receives the message and attestation directly,
+  // then calls MessageTransmitterV2.receiveMessage on the destination chain.
   rpc ClaimCctpMint (ClaimCctpMintRequest) returns (ClaimCctpMintResponse);
 }
 
@@ -516,12 +516,14 @@ message DecodeEventRequest {
 }
 
 message ClaimCctpMintRequest {
-  // The keccak256 hash of the CCTP burn message emitted on the source chain.
-  string message_hash = 1;
+  // The raw CCTP message bytes (hex-encoded) from the source chain burn event.
+  string message = 1;
+  // The Circle attestation bytes (hex-encoded) for the message.
+  string attestation = 2;
   // Destination chain id. Defaults to Ethereum Sepolia (11155111).
-  optional uint32 destination_chain_id = 2;
+  optional uint32 destination_chain_id = 3;
   // Expected USDC amount in human units (e.g. "1.5"). Used for verification only.
-  optional string expected_amount = 3;
+  optional string expected_amount = 4;
 }
 
 message ClaimCctpMintResponse {

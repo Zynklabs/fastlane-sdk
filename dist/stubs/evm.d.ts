@@ -442,8 +442,10 @@ interface DecodeEventRequest {
 }
 declare const DecodeEventRequest: MessageFns<DecodeEventRequest>;
 interface ClaimCctpMintRequest {
-    /** The keccak256 hash of the CCTP burn message emitted on the source chain. */
-    messageHash: string;
+    /** The raw CCTP message bytes (hex-encoded) from the source chain burn event. */
+    message: string;
+    /** The Circle attestation bytes (hex-encoded) for the message. */
+    attestation: string;
     /** Destination chain id. Defaults to Ethereum Sepolia (11155111). */
     destinationChainId?: number | undefined;
     /** Expected USDC amount in human units (e.g. "1.5"). Used for verification only. */
@@ -860,8 +862,8 @@ declare const EvmDefinition: {
             readonly options: {};
         };
         /**
-         * CCTP V2 destination mint. Polls Circle Iris for the attestation, then
-         * calls MessageTransmitterV2.receiveMessage on the destination chain.
+         * CCTP V2 destination mint. Receives the message and attestation directly,
+         * then calls MessageTransmitterV2.receiveMessage on the destination chain.
          */
         readonly claimCctpMint: {
             readonly name: "ClaimCctpMint";
@@ -939,8 +941,8 @@ interface EvmServiceImplementation<CallContextExt = {}> {
     /** Same result as Solana decodeEvent. `signature` is the transaction hash. */
     decodeEvent(request: DecodeEventRequest, context: CallContext & CallContextExt): Promise<DeepPartial<EventData>>;
     /**
-     * CCTP V2 destination mint. Polls Circle Iris for the attestation, then
-     * calls MessageTransmitterV2.receiveMessage on the destination chain.
+     * CCTP V2 destination mint. Receives the message and attestation directly,
+     * then calls MessageTransmitterV2.receiveMessage on the destination chain.
      */
     claimCctpMint(request: ClaimCctpMintRequest, context: CallContext & CallContextExt): Promise<DeepPartial<ClaimCctpMintResponse>>;
 }
@@ -1010,8 +1012,8 @@ interface EvmClient<CallOptionsExt = {}> {
     /** Same result as Solana decodeEvent. `signature` is the transaction hash. */
     decodeEvent(request: DeepPartial<DecodeEventRequest>, options?: CallOptions & CallOptionsExt): Promise<EventData>;
     /**
-     * CCTP V2 destination mint. Polls Circle Iris for the attestation, then
-     * calls MessageTransmitterV2.receiveMessage on the destination chain.
+     * CCTP V2 destination mint. Receives the message and attestation directly,
+     * then calls MessageTransmitterV2.receiveMessage on the destination chain.
      */
     claimCctpMint(request: DeepPartial<ClaimCctpMintRequest>, options?: CallOptions & CallOptionsExt): Promise<ClaimCctpMintResponse>;
 }

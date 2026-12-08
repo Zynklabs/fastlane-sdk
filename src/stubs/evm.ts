@@ -530,8 +530,10 @@ export interface DecodeEventRequest {
 }
 
 export interface ClaimCctpMintRequest {
-  /** The keccak256 hash of the CCTP burn message emitted on the source chain. */
-  messageHash: string;
+  /** The raw CCTP message bytes (hex-encoded) from the source chain burn event. */
+  message: string;
+  /** The Circle attestation bytes (hex-encoded) for the message. */
+  attestation: string;
   /** Destination chain id. Defaults to Ethereum Sepolia (11155111). */
   destinationChainId?:
     | number
@@ -7529,19 +7531,22 @@ export const DecodeEventRequest: MessageFns<DecodeEventRequest> = {
 };
 
 function createBaseClaimCctpMintRequest(): ClaimCctpMintRequest {
-  return { messageHash: "", destinationChainId: undefined, expectedAmount: undefined };
+  return { message: "", attestation: "", destinationChainId: undefined, expectedAmount: undefined };
 }
 
 export const ClaimCctpMintRequest: MessageFns<ClaimCctpMintRequest> = {
   encode(message: ClaimCctpMintRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.messageHash !== "") {
-      writer.uint32(10).string(message.messageHash);
+    if (message.message !== "") {
+      writer.uint32(10).string(message.message);
+    }
+    if (message.attestation !== "") {
+      writer.uint32(18).string(message.attestation);
     }
     if (message.destinationChainId !== undefined) {
-      writer.uint32(16).uint32(message.destinationChainId);
+      writer.uint32(24).uint32(message.destinationChainId);
     }
     if (message.expectedAmount !== undefined) {
-      writer.uint32(26).string(message.expectedAmount);
+      writer.uint32(34).string(message.expectedAmount);
     }
     return writer;
   },
@@ -7558,19 +7563,27 @@ export const ClaimCctpMintRequest: MessageFns<ClaimCctpMintRequest> = {
             break;
           }
 
-          message.messageHash = reader.string();
+          message.message = reader.string();
           continue;
         }
         case 2: {
-          if (tag !== 16) {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.attestation = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
             break;
           }
 
           message.destinationChainId = reader.uint32();
           continue;
         }
-        case 3: {
-          if (tag !== 26) {
+        case 4: {
+          if (tag !== 34) {
             break;
           }
 
@@ -7588,11 +7601,8 @@ export const ClaimCctpMintRequest: MessageFns<ClaimCctpMintRequest> = {
 
   fromJSON(object: any): ClaimCctpMintRequest {
     return {
-      messageHash: isSet(object.messageHash)
-        ? globalThis.String(object.messageHash)
-        : isSet(object.message_hash)
-        ? globalThis.String(object.message_hash)
-        : "",
+      message: isSet(object.message) ? globalThis.String(object.message) : "",
+      attestation: isSet(object.attestation) ? globalThis.String(object.attestation) : "",
       destinationChainId: isSet(object.destinationChainId)
         ? globalThis.Number(object.destinationChainId)
         : isSet(object.destination_chain_id)
@@ -7608,8 +7618,11 @@ export const ClaimCctpMintRequest: MessageFns<ClaimCctpMintRequest> = {
 
   toJSON(message: ClaimCctpMintRequest): unknown {
     const obj: any = {};
-    if (message.messageHash !== "") {
-      obj.messageHash = message.messageHash;
+    if (message.message !== "") {
+      obj.message = message.message;
+    }
+    if (message.attestation !== "") {
+      obj.attestation = message.attestation;
     }
     if (message.destinationChainId !== undefined) {
       obj.destinationChainId = Math.round(message.destinationChainId);
@@ -7625,7 +7638,8 @@ export const ClaimCctpMintRequest: MessageFns<ClaimCctpMintRequest> = {
   },
   fromPartial<I extends Exact<DeepPartial<ClaimCctpMintRequest>, I>>(object: I): ClaimCctpMintRequest {
     const message = createBaseClaimCctpMintRequest();
-    message.messageHash = object.messageHash ?? "";
+    message.message = object.message ?? "";
+    message.attestation = object.attestation ?? "";
     message.destinationChainId = object.destinationChainId ?? undefined;
     message.expectedAmount = object.expectedAmount ?? undefined;
     return message;
@@ -8236,8 +8250,8 @@ export const EvmDefinition = {
       options: {},
     },
     /**
-     * CCTP V2 destination mint. Polls Circle Iris for the attestation, then
-     * calls MessageTransmitterV2.receiveMessage on the destination chain.
+     * CCTP V2 destination mint. Receives the message and attestation directly,
+     * then calls MessageTransmitterV2.receiveMessage on the destination chain.
      */
     claimCctpMint: {
       name: "ClaimCctpMint",
@@ -8409,8 +8423,8 @@ export interface EvmServiceImplementation<CallContextExt = {}> {
   /** Same result as Solana decodeEvent. `signature` is the transaction hash. */
   decodeEvent(request: DecodeEventRequest, context: CallContext & CallContextExt): Promise<DeepPartial<EventData>>;
   /**
-   * CCTP V2 destination mint. Polls Circle Iris for the attestation, then
-   * calls MessageTransmitterV2.receiveMessage on the destination chain.
+   * CCTP V2 destination mint. Receives the message and attestation directly,
+   * then calls MessageTransmitterV2.receiveMessage on the destination chain.
    */
   claimCctpMint(
     request: ClaimCctpMintRequest,
@@ -8583,8 +8597,8 @@ export interface EvmClient<CallOptionsExt = {}> {
   /** Same result as Solana decodeEvent. `signature` is the transaction hash. */
   decodeEvent(request: DeepPartial<DecodeEventRequest>, options?: CallOptions & CallOptionsExt): Promise<EventData>;
   /**
-   * CCTP V2 destination mint. Polls Circle Iris for the attestation, then
-   * calls MessageTransmitterV2.receiveMessage on the destination chain.
+   * CCTP V2 destination mint. Receives the message and attestation directly,
+   * then calls MessageTransmitterV2.receiveMessage on the destination chain.
    */
   claimCctpMint(
     request: DeepPartial<ClaimCctpMintRequest>,
