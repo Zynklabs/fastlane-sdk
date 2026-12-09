@@ -221,8 +221,6 @@ export interface RedeemCctpFundsRequest {
   message: string;
   /** The Circle attestation bytes (hex-encoded) for the message. */
   attestation: string;
-  /** Expected USDC amount in human units (e.g. "1.5"). Used for post-tx verification only. */
-  expectedAmount?: string | undefined;
 }
 
 export interface RedeemCctpFundsResponse {
@@ -230,9 +228,6 @@ export interface RedeemCctpFundsResponse {
   mintRecipient: string;
   amount: string;
   sourceDomain: number;
-  balanceBefore: string;
-  balanceAfter: string;
-  balanceIncrease: string;
   status: string;
 }
 
@@ -2298,7 +2293,7 @@ export const CctpRequest: MessageFns<CctpRequest> = {
 };
 
 function createBaseRedeemCctpFundsRequest(): RedeemCctpFundsRequest {
-  return { message: "", attestation: "", expectedAmount: undefined };
+  return { message: "", attestation: "" };
 }
 
 export const RedeemCctpFundsRequest: MessageFns<RedeemCctpFundsRequest> = {
@@ -2308,9 +2303,6 @@ export const RedeemCctpFundsRequest: MessageFns<RedeemCctpFundsRequest> = {
     }
     if (message.attestation !== "") {
       writer.uint32(18).string(message.attestation);
-    }
-    if (message.expectedAmount !== undefined) {
-      writer.uint32(26).string(message.expectedAmount);
     }
     return writer;
   },
@@ -2338,14 +2330,6 @@ export const RedeemCctpFundsRequest: MessageFns<RedeemCctpFundsRequest> = {
           message.attestation = reader.string();
           continue;
         }
-        case 3: {
-          if (tag !== 26) {
-            break;
-          }
-
-          message.expectedAmount = reader.string();
-          continue;
-        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -2359,11 +2343,6 @@ export const RedeemCctpFundsRequest: MessageFns<RedeemCctpFundsRequest> = {
     return {
       message: isSet(object.message) ? globalThis.String(object.message) : "",
       attestation: isSet(object.attestation) ? globalThis.String(object.attestation) : "",
-      expectedAmount: isSet(object.expectedAmount)
-        ? globalThis.String(object.expectedAmount)
-        : isSet(object.expected_amount)
-        ? globalThis.String(object.expected_amount)
-        : undefined,
     };
   },
 
@@ -2375,9 +2354,6 @@ export const RedeemCctpFundsRequest: MessageFns<RedeemCctpFundsRequest> = {
     if (message.attestation !== "") {
       obj.attestation = message.attestation;
     }
-    if (message.expectedAmount !== undefined) {
-      obj.expectedAmount = message.expectedAmount;
-    }
     return obj;
   },
 
@@ -2388,22 +2364,12 @@ export const RedeemCctpFundsRequest: MessageFns<RedeemCctpFundsRequest> = {
     const message = createBaseRedeemCctpFundsRequest();
     message.message = object.message ?? "";
     message.attestation = object.attestation ?? "";
-    message.expectedAmount = object.expectedAmount ?? undefined;
     return message;
   },
 };
 
 function createBaseRedeemCctpFundsResponse(): RedeemCctpFundsResponse {
-  return {
-    signature: "",
-    mintRecipient: "",
-    amount: "",
-    sourceDomain: 0,
-    balanceBefore: "",
-    balanceAfter: "",
-    balanceIncrease: "",
-    status: "",
-  };
+  return { signature: "", mintRecipient: "", amount: "", sourceDomain: 0, status: "" };
 }
 
 export const RedeemCctpFundsResponse: MessageFns<RedeemCctpFundsResponse> = {
@@ -2419,15 +2385,6 @@ export const RedeemCctpFundsResponse: MessageFns<RedeemCctpFundsResponse> = {
     }
     if (message.sourceDomain !== 0) {
       writer.uint32(32).uint32(message.sourceDomain);
-    }
-    if (message.balanceBefore !== "") {
-      writer.uint32(42).string(message.balanceBefore);
-    }
-    if (message.balanceAfter !== "") {
-      writer.uint32(50).string(message.balanceAfter);
-    }
-    if (message.balanceIncrease !== "") {
-      writer.uint32(58).string(message.balanceIncrease);
     }
     if (message.status !== "") {
       writer.uint32(66).string(message.status);
@@ -2474,30 +2431,6 @@ export const RedeemCctpFundsResponse: MessageFns<RedeemCctpFundsResponse> = {
           message.sourceDomain = reader.uint32();
           continue;
         }
-        case 5: {
-          if (tag !== 42) {
-            break;
-          }
-
-          message.balanceBefore = reader.string();
-          continue;
-        }
-        case 6: {
-          if (tag !== 50) {
-            break;
-          }
-
-          message.balanceAfter = reader.string();
-          continue;
-        }
-        case 7: {
-          if (tag !== 58) {
-            break;
-          }
-
-          message.balanceIncrease = reader.string();
-          continue;
-        }
         case 8: {
           if (tag !== 66) {
             break;
@@ -2529,21 +2462,6 @@ export const RedeemCctpFundsResponse: MessageFns<RedeemCctpFundsResponse> = {
         : isSet(object.source_domain)
         ? globalThis.Number(object.source_domain)
         : 0,
-      balanceBefore: isSet(object.balanceBefore)
-        ? globalThis.String(object.balanceBefore)
-        : isSet(object.balance_before)
-        ? globalThis.String(object.balance_before)
-        : "",
-      balanceAfter: isSet(object.balanceAfter)
-        ? globalThis.String(object.balanceAfter)
-        : isSet(object.balance_after)
-        ? globalThis.String(object.balance_after)
-        : "",
-      balanceIncrease: isSet(object.balanceIncrease)
-        ? globalThis.String(object.balanceIncrease)
-        : isSet(object.balance_increase)
-        ? globalThis.String(object.balance_increase)
-        : "",
       status: isSet(object.status) ? globalThis.String(object.status) : "",
     };
   },
@@ -2562,15 +2480,6 @@ export const RedeemCctpFundsResponse: MessageFns<RedeemCctpFundsResponse> = {
     if (message.sourceDomain !== 0) {
       obj.sourceDomain = Math.round(message.sourceDomain);
     }
-    if (message.balanceBefore !== "") {
-      obj.balanceBefore = message.balanceBefore;
-    }
-    if (message.balanceAfter !== "") {
-      obj.balanceAfter = message.balanceAfter;
-    }
-    if (message.balanceIncrease !== "") {
-      obj.balanceIncrease = message.balanceIncrease;
-    }
     if (message.status !== "") {
       obj.status = message.status;
     }
@@ -2586,9 +2495,6 @@ export const RedeemCctpFundsResponse: MessageFns<RedeemCctpFundsResponse> = {
     message.mintRecipient = object.mintRecipient ?? "";
     message.amount = object.amount ?? "";
     message.sourceDomain = object.sourceDomain ?? 0;
-    message.balanceBefore = object.balanceBefore ?? "";
-    message.balanceAfter = object.balanceAfter ?? "";
-    message.balanceIncrease = object.balanceIncrease ?? "";
     message.status = object.status ?? "";
     return message;
   },

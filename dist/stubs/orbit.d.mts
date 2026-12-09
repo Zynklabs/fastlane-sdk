@@ -146,8 +146,6 @@ interface RedeemCctpFundsRequest {
     message: string;
     /** The Circle attestation bytes (hex-encoded) for the message. */
     attestation: string;
-    /** Expected USDC amount in human units (e.g. "1.5"). Used for post-tx verification only. */
-    expectedAmount?: string | undefined;
 }
 declare const RedeemCctpFundsRequest: MessageFns<RedeemCctpFundsRequest>;
 interface RedeemCctpFundsResponse {
@@ -155,9 +153,6 @@ interface RedeemCctpFundsResponse {
     mintRecipient: string;
     amount: string;
     sourceDomain: number;
-    balanceBefore: string;
-    balanceAfter: string;
-    balanceIncrease: string;
     status: string;
 }
 declare const RedeemCctpFundsResponse: MessageFns<RedeemCctpFundsResponse>;

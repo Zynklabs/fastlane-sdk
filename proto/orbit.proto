@@ -166,8 +166,6 @@ message RedeemCctpFundsRequest {
   string message = 1;
   // The Circle attestation bytes (hex-encoded) for the message.
   string attestation = 2;
-  // Expected USDC amount in human units (e.g. "1.5"). Used for post-tx verification only.
-  optional string expected_amount = 3;
 }
 
 message RedeemCctpFundsResponse {
@@ -175,9 +173,6 @@ message RedeemCctpFundsResponse {
   string mint_recipient = 2;
   string amount = 3;
   uint32 source_domain = 4;
-  string balance_before = 5;
-  string balance_after = 6;
-  string balance_increase = 7;
   string status = 8;
 }
 
