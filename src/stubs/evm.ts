@@ -376,6 +376,16 @@ export interface GetPdaRequest {
   key: string;
 }
 
+export interface GetPdvRequest {
+  chainId: number;
+  partnerId: string;
+}
+
+export interface PdvResponse {
+  pdv: string;
+  partnerId: string;
+}
+
 export interface PdaResponse {
   pda: string;
   key: string;
@@ -5041,6 +5051,170 @@ export const GetPdaRequest: MessageFns<GetPdaRequest> = {
   },
 };
 
+function createBaseGetPdvRequest(): GetPdvRequest {
+  return { chainId: 0, partnerId: "" };
+}
+
+export const GetPdvRequest: MessageFns<GetPdvRequest> = {
+  encode(message: GetPdvRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.chainId !== 0) {
+      writer.uint32(8).uint32(message.chainId);
+    }
+    if (message.partnerId !== "") {
+      writer.uint32(18).string(message.partnerId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetPdvRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetPdvRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.chainId = reader.uint32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.partnerId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetPdvRequest {
+    return {
+      chainId: isSet(object.chainId)
+        ? globalThis.Number(object.chainId)
+        : isSet(object.chain_id)
+        ? globalThis.Number(object.chain_id)
+        : 0,
+      partnerId: isSet(object.partnerId)
+        ? globalThis.String(object.partnerId)
+        : isSet(object.partner_id)
+        ? globalThis.String(object.partner_id)
+        : "",
+    };
+  },
+
+  toJSON(message: GetPdvRequest): unknown {
+    const obj: any = {};
+    if (message.chainId !== 0) {
+      obj.chainId = Math.round(message.chainId);
+    }
+    if (message.partnerId !== "") {
+      obj.partnerId = message.partnerId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<GetPdvRequest>, I>>(base?: I): GetPdvRequest {
+    return GetPdvRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<GetPdvRequest>, I>>(object: I): GetPdvRequest {
+    const message = createBaseGetPdvRequest();
+    message.chainId = object.chainId ?? 0;
+    message.partnerId = object.partnerId ?? "";
+    return message;
+  },
+};
+
+function createBasePdvResponse(): PdvResponse {
+  return { pdv: "", partnerId: "" };
+}
+
+export const PdvResponse: MessageFns<PdvResponse> = {
+  encode(message: PdvResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.pdv !== "") {
+      writer.uint32(10).string(message.pdv);
+    }
+    if (message.partnerId !== "") {
+      writer.uint32(18).string(message.partnerId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): PdvResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBasePdvResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.pdv = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.partnerId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): PdvResponse {
+    return {
+      pdv: isSet(object.pdv) ? globalThis.String(object.pdv) : "",
+      partnerId: isSet(object.partnerId)
+        ? globalThis.String(object.partnerId)
+        : isSet(object.partner_id)
+        ? globalThis.String(object.partner_id)
+        : "",
+    };
+  },
+
+  toJSON(message: PdvResponse): unknown {
+    const obj: any = {};
+    if (message.pdv !== "") {
+      obj.pdv = message.pdv;
+    }
+    if (message.partnerId !== "") {
+      obj.partnerId = message.partnerId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<PdvResponse>, I>>(base?: I): PdvResponse {
+    return PdvResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<PdvResponse>, I>>(object: I): PdvResponse {
+    const message = createBasePdvResponse();
+    message.pdv = object.pdv ?? "";
+    message.partnerId = object.partnerId ?? "";
+    return message;
+  },
+};
+
 function createBasePdaResponse(): PdaResponse {
   return { pda: "", key: "", type: "" };
 }
@@ -8109,6 +8283,15 @@ export const EvmDefinition = {
       responseStream: false,
       options: {},
     },
+    /** predictVault(PartnerDeposit, orbitHash(partner_id)). The vault replenish pulls from. */
+    getPdv: {
+      name: "GetPdv",
+      requestType: GetPdvRequest as typeof GetPdvRequest,
+      requestStream: false,
+      responseType: PdvResponse as typeof PdvResponse,
+      responseStream: false,
+      options: {},
+    },
     verifyUser: {
       name: "VerifyUser",
       requestType: VerifyUserRequest as typeof VerifyUserRequest,
@@ -8361,6 +8544,8 @@ export interface EvmServiceImplementation<CallContextExt = {}> {
   /** Both return predictVault(UserCustody, orbitHash(key)). */
   getUserPda(request: GetPdaRequest, context: CallContext & CallContextExt): Promise<DeepPartial<PdaResponse>>;
   getVaultPda(request: GetPdaRequest, context: CallContext & CallContextExt): Promise<DeepPartial<PdaResponse>>;
+  /** predictVault(PartnerDeposit, orbitHash(partner_id)). The vault replenish pulls from. */
+  getPdv(request: GetPdvRequest, context: CallContext & CallContextExt): Promise<DeepPartial<PdvResponse>>;
   verifyUser(request: VerifyUserRequest, context: CallContext & CallContextExt): Promise<DeepPartial<UserState>>;
   /** UserOperationsFacet. Cliff updates stay pending until a user wallet approves them. */
   registerUser(
@@ -8535,6 +8720,8 @@ export interface EvmClient<CallOptionsExt = {}> {
   /** Both return predictVault(UserCustody, orbitHash(key)). */
   getUserPda(request: DeepPartial<GetPdaRequest>, options?: CallOptions & CallOptionsExt): Promise<PdaResponse>;
   getVaultPda(request: DeepPartial<GetPdaRequest>, options?: CallOptions & CallOptionsExt): Promise<PdaResponse>;
+  /** predictVault(PartnerDeposit, orbitHash(partner_id)). The vault replenish pulls from. */
+  getPdv(request: DeepPartial<GetPdvRequest>, options?: CallOptions & CallOptionsExt): Promise<PdvResponse>;
   verifyUser(request: DeepPartial<VerifyUserRequest>, options?: CallOptions & CallOptionsExt): Promise<UserState>;
   /** UserOperationsFacet. Cliff updates stay pending until a user wallet approves them. */
   registerUser(

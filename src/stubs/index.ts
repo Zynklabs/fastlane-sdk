@@ -136,6 +136,8 @@ export type {
   GetWithdrawRequestRequest,
   GetPdaRequest as EvmGetPdaRequest,
   PdaResponse as EvmPdaResponse,
+  GetPdvRequest as EvmGetPdvRequest,
+  PdvResponse as EvmPdvResponse,
   VerifyUserRequest as EvmVerifyUserRequest,
   DecodeEventRequest as EvmDecodeEventRequest,
   GetTxCostRequest as EvmGetTxCostRequest,

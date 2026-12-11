@@ -290,6 +290,16 @@ interface GetPdaRequest {
     key: string;
 }
 declare const GetPdaRequest: MessageFns<GetPdaRequest>;
+interface GetPdvRequest {
+    chainId: number;
+    partnerId: string;
+}
+declare const GetPdvRequest: MessageFns<GetPdvRequest>;
+interface PdvResponse {
+    pdv: string;
+    partnerId: string;
+}
+declare const PdvResponse: MessageFns<PdvResponse>;
 interface PdaResponse {
     pda: string;
     key: string;
@@ -721,6 +731,15 @@ declare const EvmDefinition: {
             readonly responseStream: false;
             readonly options: {};
         };
+        /** predictVault(PartnerDeposit, orbitHash(partner_id)). The vault replenish pulls from. */
+        readonly getPdv: {
+            readonly name: "GetPdv";
+            readonly requestType: typeof GetPdvRequest;
+            readonly requestStream: false;
+            readonly responseType: typeof PdvResponse;
+            readonly responseStream: false;
+            readonly options: {};
+        };
         readonly verifyUser: {
             readonly name: "VerifyUser";
             readonly requestType: typeof VerifyUserRequest;
@@ -912,6 +931,8 @@ interface EvmServiceImplementation<CallContextExt = {}> {
     /** Both return predictVault(UserCustody, orbitHash(key)). */
     getUserPda(request: GetPdaRequest, context: CallContext & CallContextExt): Promise<DeepPartial<PdaResponse>>;
     getVaultPda(request: GetPdaRequest, context: CallContext & CallContextExt): Promise<DeepPartial<PdaResponse>>;
+    /** predictVault(PartnerDeposit, orbitHash(partner_id)). The vault replenish pulls from. */
+    getPdv(request: GetPdvRequest, context: CallContext & CallContextExt): Promise<DeepPartial<PdvResponse>>;
     verifyUser(request: VerifyUserRequest, context: CallContext & CallContextExt): Promise<DeepPartial<UserState>>;
     /** UserOperationsFacet. Cliff updates stay pending until a user wallet approves them. */
     registerUser(request: RegisterUserRequest, context: CallContext & CallContextExt): Promise<DeepPartial<AccountTxResponse>>;
@@ -983,6 +1004,8 @@ interface EvmClient<CallOptionsExt = {}> {
     /** Both return predictVault(UserCustody, orbitHash(key)). */
     getUserPda(request: DeepPartial<GetPdaRequest>, options?: CallOptions & CallOptionsExt): Promise<PdaResponse>;
     getVaultPda(request: DeepPartial<GetPdaRequest>, options?: CallOptions & CallOptionsExt): Promise<PdaResponse>;
+    /** predictVault(PartnerDeposit, orbitHash(partner_id)). The vault replenish pulls from. */
+    getPdv(request: DeepPartial<GetPdvRequest>, options?: CallOptions & CallOptionsExt): Promise<PdvResponse>;
     verifyUser(request: DeepPartial<VerifyUserRequest>, options?: CallOptions & CallOptionsExt): Promise<UserState>;
     /** UserOperationsFacet. Cliff updates stay pending until a user wallet approves them. */
     registerUser(request: DeepPartial<RegisterUserRequest>, options?: CallOptions & CallOptionsExt): Promise<AccountTxResponse>;
@@ -1036,4 +1059,4 @@ interface MessageFns<T> {
     fromPartial<I extends Exact<DeepPartial<T>, I>>(object: I): T;
 }
 
-export { AccountTxResponse, AllChains, AllTokens, BeneficiaryRequest, BeneficiaryState, BorrowRequest, CctpRecipient, CctpRecipientDecisionRequest, CctpRecipientUpdateState, ChainDetails, ChainRequest, ClaimCctpMintRequest, ClaimCctpMintResponse, CliffActionRequest, CliffState, CloseOrderRequest, CloseOrderResponse, CreateOrderRequest, DecodeEventRequest, type DeepPartial, DepositRequest, DisburseRequest, type EvmClient, EvmDefinition, type EvmServiceImplementation, type Exact, FeeDenom, GetAllChainsRequest, GetAllTokensRequest, GetCctpRecipientUpdateRequest, GetChainByIdRequest, GetChainByNameRequest, GetPdaRequest, GetTokenDetailsRequest, GetTxCostRequest, GetWalletUpdateRequest, GetWithdrawRequestRequest, type MessageFns, MetaArg, OrderRef, OrderTxResponse, OvaultCctpRecipientRequest, PdaResponse, PledgeRequest, PositionArgs, RegisterUserRequest, RepayRequest, ReplenishOrderRequest, RequestCctpRecipientUpdateRequest, RequestWalletUpdateRequest, RevokeUserRequest, TokenDetails, TokenMintState, TransferRequest, UpdateCliffPeriodRequest, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWhitelistedTokenMintRequest, UserState, UserType, VerifyUserRequest, WalletUpdateDecisionRequest, WalletUpdateHash, WalletUpdateState, WhitelistAction, WhitelistState, WithdrawActionRequest, WithdrawRequest, WithdrawState, feeDenomFromJSON, feeDenomToJSON, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };
+export { AccountTxResponse, AllChains, AllTokens, BeneficiaryRequest, BeneficiaryState, BorrowRequest, CctpRecipient, CctpRecipientDecisionRequest, CctpRecipientUpdateState, ChainDetails, ChainRequest, ClaimCctpMintRequest, ClaimCctpMintResponse, CliffActionRequest, CliffState, CloseOrderRequest, CloseOrderResponse, CreateOrderRequest, DecodeEventRequest, type DeepPartial, DepositRequest, DisburseRequest, type EvmClient, EvmDefinition, type EvmServiceImplementation, type Exact, FeeDenom, GetAllChainsRequest, GetAllTokensRequest, GetCctpRecipientUpdateRequest, GetChainByIdRequest, GetChainByNameRequest, GetPdaRequest, GetPdvRequest, GetTokenDetailsRequest, GetTxCostRequest, GetWalletUpdateRequest, GetWithdrawRequestRequest, type MessageFns, MetaArg, OrderRef, OrderTxResponse, OvaultCctpRecipientRequest, PdaResponse, PdvResponse, PledgeRequest, PositionArgs, RegisterUserRequest, RepayRequest, ReplenishOrderRequest, RequestCctpRecipientUpdateRequest, RequestWalletUpdateRequest, RevokeUserRequest, TokenDetails, TokenMintState, TransferRequest, UpdateCliffPeriodRequest, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWhitelistedTokenMintRequest, UserState, UserType, VerifyUserRequest, WalletUpdateDecisionRequest, WalletUpdateHash, WalletUpdateState, WhitelistAction, WhitelistState, WithdrawActionRequest, WithdrawRequest, WithdrawState, feeDenomFromJSON, feeDenomToJSON, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };

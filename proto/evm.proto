@@ -52,6 +52,8 @@ service Evm {
   // Both return predictVault(UserCustody, orbitHash(key)).
   rpc GetUserPda (GetPdaRequest) returns (PdaResponse);
   rpc GetVaultPda (GetPdaRequest) returns (PdaResponse);
+  // predictVault(PartnerDeposit, orbitHash(partner_id)). The vault replenish pulls from.
+  rpc GetPdv (GetPdvRequest) returns (PdvResponse);
   rpc VerifyUser (VerifyUserRequest) returns (UserState);
 
   // UserOperationsFacet. Cliff updates stay pending until a user wallet approves them.
@@ -362,6 +364,16 @@ message GetWithdrawRequestRequest {
 message GetPdaRequest {
   uint32 chain_id = 1;
   string key = 2;
+}
+
+message GetPdvRequest {
+  uint32 chain_id = 1;
+  string partner_id = 2;
+}
+
+message PdvResponse {
+  string pdv = 1;
+  string partner_id = 2;
 }
 
 message PdaResponse {
