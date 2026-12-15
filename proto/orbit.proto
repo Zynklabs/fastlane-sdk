@@ -36,6 +36,10 @@ service Orbit {
   rpc UpdateCliffPeriod (UpdateCliffPeriodRequest) returns (LPState);
   rpc ApproveWithdraw (ApproveWithdrawRequest) returns (LPState);
   rpc RejectWithdraw (RejectWithdrawRequest) returns (LPState);
+
+  // Admin adds or removes a CCTP recipient on the Orbit vault user record.
+  rpc AddOvaultCctpRecipient (OvaultCctpRecipientRequest) returns (LPState);
+  rpc RemoveOvaultCctpRecipient (OvaultCctpRecipientRequest) returns (LPState);
 }
 
 message GetPdaRequest {
@@ -277,5 +281,10 @@ message ApproveWithdrawRequest {
 
 message RejectWithdrawRequest {
   string user_id = 1;
+  optional string memo = 2;
+}
+
+message OvaultCctpRecipientRequest {
+  CctpRecipient recipient = 1;
   optional string memo = 2;
 }

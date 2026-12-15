@@ -247,6 +247,11 @@ interface RejectWithdrawRequest {
     memo?: string | undefined;
 }
 declare const RejectWithdrawRequest: MessageFns<RejectWithdrawRequest>;
+interface OvaultCctpRecipientRequest {
+    recipient?: CctpRecipient | undefined;
+    memo?: string | undefined;
+}
+declare const OvaultCctpRecipientRequest: MessageFns<OvaultCctpRecipientRequest>;
 type OrbitDefinition = typeof OrbitDefinition;
 declare const OrbitDefinition: {
     readonly name: "Orbit";
@@ -461,6 +466,23 @@ declare const OrbitDefinition: {
             readonly responseStream: false;
             readonly options: {};
         };
+        /** Admin adds or removes a CCTP recipient on the Orbit vault user record. */
+        readonly addOvaultCctpRecipient: {
+            readonly name: "AddOvaultCctpRecipient";
+            readonly requestType: typeof OvaultCctpRecipientRequest;
+            readonly requestStream: false;
+            readonly responseType: typeof LPState;
+            readonly responseStream: false;
+            readonly options: {};
+        };
+        readonly removeOvaultCctpRecipient: {
+            readonly name: "RemoveOvaultCctpRecipient";
+            readonly requestType: typeof OvaultCctpRecipientRequest;
+            readonly requestStream: false;
+            readonly responseType: typeof LPState;
+            readonly responseStream: false;
+            readonly options: {};
+        };
     };
 };
 interface OrbitServiceImplementation<CallContextExt = {}> {
@@ -491,6 +513,9 @@ interface OrbitServiceImplementation<CallContextExt = {}> {
     updateCliffPeriod(request: UpdateCliffPeriodRequest, context: CallContext & CallContextExt): Promise<DeepPartial<LPState>>;
     approveWithdraw(request: ApproveWithdrawRequest, context: CallContext & CallContextExt): Promise<DeepPartial<LPState>>;
     rejectWithdraw(request: RejectWithdrawRequest, context: CallContext & CallContextExt): Promise<DeepPartial<LPState>>;
+    /** Admin adds or removes a CCTP recipient on the Orbit vault user record. */
+    addOvaultCctpRecipient(request: OvaultCctpRecipientRequest, context: CallContext & CallContextExt): Promise<DeepPartial<LPState>>;
+    removeOvaultCctpRecipient(request: OvaultCctpRecipientRequest, context: CallContext & CallContextExt): Promise<DeepPartial<LPState>>;
 }
 interface OrbitClient<CallOptionsExt = {}> {
     getVaultPda(request: DeepPartial<GetPdaRequest>, options?: CallOptions & CallOptionsExt): Promise<PdaResponse>;
@@ -520,6 +545,9 @@ interface OrbitClient<CallOptionsExt = {}> {
     updateCliffPeriod(request: DeepPartial<UpdateCliffPeriodRequest>, options?: CallOptions & CallOptionsExt): Promise<LPState>;
     approveWithdraw(request: DeepPartial<ApproveWithdrawRequest>, options?: CallOptions & CallOptionsExt): Promise<LPState>;
     rejectWithdraw(request: DeepPartial<RejectWithdrawRequest>, options?: CallOptions & CallOptionsExt): Promise<LPState>;
+    /** Admin adds or removes a CCTP recipient on the Orbit vault user record. */
+    addOvaultCctpRecipient(request: DeepPartial<OvaultCctpRecipientRequest>, options?: CallOptions & CallOptionsExt): Promise<LPState>;
+    removeOvaultCctpRecipient(request: DeepPartial<OvaultCctpRecipientRequest>, options?: CallOptions & CallOptionsExt): Promise<LPState>;
 }
 type Builtin = Date | Function | Uint8Array | string | number | boolean | undefined;
 type DeepPartial<T> = T extends Builtin ? T : T extends globalThis.Array<infer U> ? globalThis.Array<DeepPartial<U>> : T extends ReadonlyArray<infer U> ? ReadonlyArray<DeepPartial<U>> : T extends {} ? {
@@ -540,4 +568,4 @@ interface MessageFns<T> {
     fromPartial<I extends Exact<DeepPartial<T>, I>>(object: I): T;
 }
 
-export { ApproveWithdrawRequest, BorrowRequest, CctpRecipient, CctpRequest, type DeepPartial, DisburseRequest, type Exact, GetPdaRequest, GetPositionPdaRequest, LPState, type MessageFns, MetaArg, type OrbitClient, OrbitDefinition, type OrbitServiceImplementation, OrderData, PdaResponse, PledgeRequest, PositionAccountData, PositionArgs, PositionData, RedeemCctpFundsRequest, RedeemCctpFundsResponse, RegisterUserRequest, RejectWithdrawRequest, RepayRequest, RevokeRequest, TxResponse, UpdateCliffPeriodRequest, UpdateCliffPeriodRequestData, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWalletsRequest, UserType, VerifyUserRequest, WhitelistAction, WithdrawRequestData, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };
+export { ApproveWithdrawRequest, BorrowRequest, CctpRecipient, CctpRequest, type DeepPartial, DisburseRequest, type Exact, GetPdaRequest, GetPositionPdaRequest, LPState, type MessageFns, MetaArg, type OrbitClient, OrbitDefinition, type OrbitServiceImplementation, OrderData, OvaultCctpRecipientRequest, PdaResponse, PledgeRequest, PositionAccountData, PositionArgs, PositionData, RedeemCctpFundsRequest, RedeemCctpFundsResponse, RegisterUserRequest, RejectWithdrawRequest, RepayRequest, RevokeRequest, TxResponse, UpdateCliffPeriodRequest, UpdateCliffPeriodRequestData, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWalletsRequest, UserType, VerifyUserRequest, WhitelistAction, WithdrawRequestData, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };

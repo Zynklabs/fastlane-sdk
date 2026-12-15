@@ -74,6 +74,7 @@ export type {
   DisburseRequest,
   CctpRequest,
   LPState,
+  OvaultCctpRecipientRequest as OrbitOvaultCctpRecipientRequest,
   TxResponse as OrbitTxResponse,
 } from "./orbit";
 
