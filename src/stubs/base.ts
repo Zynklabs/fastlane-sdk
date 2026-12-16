@@ -280,11 +280,25 @@ export interface TxStatus {
 
 export interface GetTxDetailsRequest {
   signature: string;
-  commitment?: string | undefined;
+  commitment?:
+    | string
+    | undefined;
+  /** Unset, 101, and 103 read Solana. Any other id reads that EVM chain. */
+  chainId?: number | undefined;
 }
 
 export interface TxDetails {
   stringified: string;
+  isValid: boolean;
+  error: string;
+  signers: string[];
+  sender: string;
+  receiver: string;
+  tokenAddress: string;
+  transactionAmount: number;
+  rawTransactionAmount: string;
+  decimals: number;
+  txVersion: string;
 }
 
 export interface GetTxCostRequest {
@@ -3423,7 +3437,7 @@ export const TxStatus: MessageFns<TxStatus> = {
 };
 
 function createBaseGetTxDetailsRequest(): GetTxDetailsRequest {
-  return { signature: "", commitment: undefined };
+  return { signature: "", commitment: undefined, chainId: undefined };
 }
 
 export const GetTxDetailsRequest: MessageFns<GetTxDetailsRequest> = {
@@ -3433,6 +3447,9 @@ export const GetTxDetailsRequest: MessageFns<GetTxDetailsRequest> = {
     }
     if (message.commitment !== undefined) {
       writer.uint32(18).string(message.commitment);
+    }
+    if (message.chainId !== undefined) {
+      writer.uint32(24).uint32(message.chainId);
     }
     return writer;
   },
@@ -3460,6 +3477,14 @@ export const GetTxDetailsRequest: MessageFns<GetTxDetailsRequest> = {
           message.commitment = reader.string();
           continue;
         }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.chainId = reader.uint32();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3473,6 +3498,11 @@ export const GetTxDetailsRequest: MessageFns<GetTxDetailsRequest> = {
     return {
       signature: isSet(object.signature) ? globalThis.String(object.signature) : "",
       commitment: isSet(object.commitment) ? globalThis.String(object.commitment) : undefined,
+      chainId: isSet(object.chainId)
+        ? globalThis.Number(object.chainId)
+        : isSet(object.chain_id)
+        ? globalThis.Number(object.chain_id)
+        : undefined,
     };
   },
 
@@ -3484,6 +3514,9 @@ export const GetTxDetailsRequest: MessageFns<GetTxDetailsRequest> = {
     if (message.commitment !== undefined) {
       obj.commitment = message.commitment;
     }
+    if (message.chainId !== undefined) {
+      obj.chainId = Math.round(message.chainId);
+    }
     return obj;
   },
 
@@ -3494,18 +3527,61 @@ export const GetTxDetailsRequest: MessageFns<GetTxDetailsRequest> = {
     const message = createBaseGetTxDetailsRequest();
     message.signature = object.signature ?? "";
     message.commitment = object.commitment ?? undefined;
+    message.chainId = object.chainId ?? undefined;
     return message;
   },
 };
 
 function createBaseTxDetails(): TxDetails {
-  return { stringified: "" };
+  return {
+    stringified: "",
+    isValid: false,
+    error: "",
+    signers: [],
+    sender: "",
+    receiver: "",
+    tokenAddress: "",
+    transactionAmount: 0,
+    rawTransactionAmount: "",
+    decimals: 0,
+    txVersion: "",
+  };
 }
 
 export const TxDetails: MessageFns<TxDetails> = {
   encode(message: TxDetails, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.stringified !== "") {
       writer.uint32(10).string(message.stringified);
+    }
+    if (message.isValid !== false) {
+      writer.uint32(16).bool(message.isValid);
+    }
+    if (message.error !== "") {
+      writer.uint32(26).string(message.error);
+    }
+    for (const v of message.signers) {
+      writer.uint32(34).string(v!);
+    }
+    if (message.sender !== "") {
+      writer.uint32(42).string(message.sender);
+    }
+    if (message.receiver !== "") {
+      writer.uint32(50).string(message.receiver);
+    }
+    if (message.tokenAddress !== "") {
+      writer.uint32(58).string(message.tokenAddress);
+    }
+    if (message.transactionAmount !== 0) {
+      writer.uint32(65).double(message.transactionAmount);
+    }
+    if (message.rawTransactionAmount !== "") {
+      writer.uint32(74).string(message.rawTransactionAmount);
+    }
+    if (message.decimals !== 0) {
+      writer.uint32(80).uint32(message.decimals);
+    }
+    if (message.txVersion !== "") {
+      writer.uint32(90).string(message.txVersion);
     }
     return writer;
   },
@@ -3525,6 +3601,86 @@ export const TxDetails: MessageFns<TxDetails> = {
           message.stringified = reader.string();
           continue;
         }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.isValid = reader.bool();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.error = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.signers.push(reader.string());
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.sender = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.receiver = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.tokenAddress = reader.string();
+          continue;
+        }
+        case 8: {
+          if (tag !== 65) {
+            break;
+          }
+
+          message.transactionAmount = reader.double();
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.rawTransactionAmount = reader.string();
+          continue;
+        }
+        case 10: {
+          if (tag !== 80) {
+            break;
+          }
+
+          message.decimals = reader.uint32();
+          continue;
+        }
+        case 11: {
+          if (tag !== 90) {
+            break;
+          }
+
+          message.txVersion = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3535,13 +3691,75 @@ export const TxDetails: MessageFns<TxDetails> = {
   },
 
   fromJSON(object: any): TxDetails {
-    return { stringified: isSet(object.stringified) ? globalThis.String(object.stringified) : "" };
+    return {
+      stringified: isSet(object.stringified) ? globalThis.String(object.stringified) : "",
+      isValid: isSet(object.isValid)
+        ? globalThis.Boolean(object.isValid)
+        : isSet(object.is_valid)
+        ? globalThis.Boolean(object.is_valid)
+        : false,
+      error: isSet(object.error) ? globalThis.String(object.error) : "",
+      signers: globalThis.Array.isArray(object?.signers) ? object.signers.map((e: any) => globalThis.String(e)) : [],
+      sender: isSet(object.sender) ? globalThis.String(object.sender) : "",
+      receiver: isSet(object.receiver) ? globalThis.String(object.receiver) : "",
+      tokenAddress: isSet(object.tokenAddress)
+        ? globalThis.String(object.tokenAddress)
+        : isSet(object.token_address)
+        ? globalThis.String(object.token_address)
+        : "",
+      transactionAmount: isSet(object.transactionAmount)
+        ? globalThis.Number(object.transactionAmount)
+        : isSet(object.transaction_amount)
+        ? globalThis.Number(object.transaction_amount)
+        : 0,
+      rawTransactionAmount: isSet(object.rawTransactionAmount)
+        ? globalThis.String(object.rawTransactionAmount)
+        : isSet(object.raw_transaction_amount)
+        ? globalThis.String(object.raw_transaction_amount)
+        : "",
+      decimals: isSet(object.decimals) ? globalThis.Number(object.decimals) : 0,
+      txVersion: isSet(object.txVersion)
+        ? globalThis.String(object.txVersion)
+        : isSet(object.tx_version)
+        ? globalThis.String(object.tx_version)
+        : "",
+    };
   },
 
   toJSON(message: TxDetails): unknown {
     const obj: any = {};
     if (message.stringified !== "") {
       obj.stringified = message.stringified;
+    }
+    if (message.isValid !== false) {
+      obj.isValid = message.isValid;
+    }
+    if (message.error !== "") {
+      obj.error = message.error;
+    }
+    if (message.signers?.length) {
+      obj.signers = message.signers;
+    }
+    if (message.sender !== "") {
+      obj.sender = message.sender;
+    }
+    if (message.receiver !== "") {
+      obj.receiver = message.receiver;
+    }
+    if (message.tokenAddress !== "") {
+      obj.tokenAddress = message.tokenAddress;
+    }
+    if (message.transactionAmount !== 0) {
+      obj.transactionAmount = message.transactionAmount;
+    }
+    if (message.rawTransactionAmount !== "") {
+      obj.rawTransactionAmount = message.rawTransactionAmount;
+    }
+    if (message.decimals !== 0) {
+      obj.decimals = Math.round(message.decimals);
+    }
+    if (message.txVersion !== "") {
+      obj.txVersion = message.txVersion;
     }
     return obj;
   },
@@ -3552,6 +3770,16 @@ export const TxDetails: MessageFns<TxDetails> = {
   fromPartial<I extends Exact<DeepPartial<TxDetails>, I>>(object: I): TxDetails {
     const message = createBaseTxDetails();
     message.stringified = object.stringified ?? "";
+    message.isValid = object.isValid ?? false;
+    message.error = object.error ?? "";
+    message.signers = object.signers?.map((e) => e) || [];
+    message.sender = object.sender ?? "";
+    message.receiver = object.receiver ?? "";
+    message.tokenAddress = object.tokenAddress ?? "";
+    message.transactionAmount = object.transactionAmount ?? 0;
+    message.rawTransactionAmount = object.rawTransactionAmount ?? "";
+    message.decimals = object.decimals ?? 0;
+    message.txVersion = object.txVersion ?? "";
     return message;
   },
 };

@@ -233,10 +233,22 @@ message TxStatus {
 message GetTxDetailsRequest {
   string signature = 1;
   optional string commitment = 2;
+  // Unset, 101, and 103 read Solana. Any other id reads that EVM chain.
+  optional uint32 chain_id = 3;
 }
 
 message TxDetails {
   string stringified = 1;
+  bool is_valid = 2;
+  string error = 3;
+  repeated string signers = 4;
+  string sender = 5;
+  string receiver = 6;
+  string token_address = 7;
+  double transaction_amount = 8;
+  string raw_transaction_amount = 9;
+  uint32 decimals = 10;
+  string tx_version = 11;
 }
 
 message GetTxCostRequest {

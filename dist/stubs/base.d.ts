@@ -224,10 +224,22 @@ declare const TxStatus: MessageFns<TxStatus>;
 interface GetTxDetailsRequest {
     signature: string;
     commitment?: string | undefined;
+    /** Unset, 101, and 103 read Solana. Any other id reads that EVM chain. */
+    chainId?: number | undefined;
 }
 declare const GetTxDetailsRequest: MessageFns<GetTxDetailsRequest>;
 interface TxDetails {
     stringified: string;
+    isValid: boolean;
+    error: string;
+    signers: string[];
+    sender: string;
+    receiver: string;
+    tokenAddress: string;
+    transactionAmount: number;
+    rawTransactionAmount: string;
+    decimals: number;
+    txVersion: string;
 }
 declare const TxDetails: MessageFns<TxDetails>;
 interface GetTxCostRequest {
