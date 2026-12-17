@@ -408,6 +408,8 @@ export interface GetWithdrawRequestRequest {
 export interface GetPdaRequest {
   chainId: number;
   key: string;
+  /** Defaults to true. When false, uses Solana user custody (vault kind 5) instead of EVM user custody (vault kind 2). */
+  chainBound?: boolean | undefined;
 }
 
 export interface GetPdvRequest {
@@ -5031,7 +5033,7 @@ export const GetWithdrawRequestRequest: MessageFns<GetWithdrawRequestRequest> = 
 };
 
 function createBaseGetPdaRequest(): GetPdaRequest {
-  return { chainId: 0, key: "" };
+  return { chainId: 0, key: "", chainBound: undefined };
 }
 
 export const GetPdaRequest: MessageFns<GetPdaRequest> = {
@@ -5041,6 +5043,9 @@ export const GetPdaRequest: MessageFns<GetPdaRequest> = {
     }
     if (message.key !== "") {
       writer.uint32(18).string(message.key);
+    }
+    if (message.chainBound !== undefined) {
+      writer.uint32(24).bool(message.chainBound);
     }
     return writer;
   },
@@ -5068,6 +5073,14 @@ export const GetPdaRequest: MessageFns<GetPdaRequest> = {
           message.key = reader.string();
           continue;
         }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.chainBound = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -5085,6 +5098,11 @@ export const GetPdaRequest: MessageFns<GetPdaRequest> = {
         ? globalThis.Number(object.chain_id)
         : 0,
       key: isSet(object.key) ? globalThis.String(object.key) : "",
+      chainBound: isSet(object.chainBound)
+        ? globalThis.Boolean(object.chainBound)
+        : isSet(object.chain_bound)
+        ? globalThis.Boolean(object.chain_bound)
+        : undefined,
     };
   },
 
@@ -5096,6 +5114,9 @@ export const GetPdaRequest: MessageFns<GetPdaRequest> = {
     if (message.key !== "") {
       obj.key = message.key;
     }
+    if (message.chainBound !== undefined) {
+      obj.chainBound = message.chainBound;
+    }
     return obj;
   },
 
@@ -5106,6 +5127,7 @@ export const GetPdaRequest: MessageFns<GetPdaRequest> = {
     const message = createBaseGetPdaRequest();
     message.chainId = object.chainId ?? 0;
     message.key = object.key ?? "";
+    message.chainBound = object.chainBound ?? undefined;
     return message;
   },
 };

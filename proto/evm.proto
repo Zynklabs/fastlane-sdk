@@ -375,6 +375,8 @@ message GetWithdrawRequestRequest {
 message GetPdaRequest {
   uint32 chain_id = 1;
   string key = 2;
+  // Defaults to true. When false, uses Solana user custody (vault kind 5) instead of EVM user custody (vault kind 2).
+  optional bool chain_bound = 3;
 }
 
 message GetPdvRequest {
