@@ -288,6 +288,8 @@ declare const GetWithdrawRequestRequest: MessageFns<GetWithdrawRequestRequest>;
 interface GetPdaRequest {
     chainId: number;
     key: string;
+    /** Defaults to true. When false, uses Solana user custody (vault kind 5) instead of EVM user custody (vault kind 2). */
+    chainBound?: boolean | undefined;
 }
 declare const GetPdaRequest: MessageFns<GetPdaRequest>;
 interface GetPdvRequest {
