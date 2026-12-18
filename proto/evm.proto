@@ -84,6 +84,11 @@ service Evm {
   // Same result as Solana decodeEvent. `signature` is the transaction hash.
   rpc DecodeEvent (DecodeEventRequest) returns (base.EventData);
 
+  // Burns USDC from an EVM ICV custody vault to a Solana ICV.
+  // The reverse burn is Orbit.Cctp, with this custody vault as mint_recipient,
+  // followed by ClaimCctpMint on the EVM side.
+  rpc Cctp (CctpRequest) returns (AccountTxResponse);
+
   // CCTP V2 destination mint. Receives the message and attestation directly,
   // then calls MessageTransmitterV2.receiveMessage on the destination chain.
   rpc ClaimCctpMint (ClaimCctpMintRequest) returns (ClaimCctpMintResponse);
@@ -142,6 +147,12 @@ enum UserType {
 enum FeeDenom {
   WEI = 0;
   ETH = 1;
+}
+
+// Atmos `CctpSpeed`. Standard = 0, Fast = 1.
+enum CctpSpeed {
+  STANDARD = 0;
+  FAST = 1;
 }
 
 message ChainRequest {
@@ -525,6 +536,27 @@ message DecodeEventRequest {
   uint32 chain_id = 1;
   string signature = 2;
   optional string event_name = 3;
+}
+
+message CctpRequest {
+  uint32 chain_id = 1;
+  string request_id = 2;
+  // Destination amount before Circle's fee, in human USDC units.
+  string amount = 3;
+  // Allowlisted Solana USDC account, EVM address, or 32-byte hex.
+  // Empty uses the ZOV default recipient.
+  string mint_recipient = 4;
+  // ICV user id. Omit when the source is a distribution or operational vault.
+  optional string user_id = 5;
+  // Vault to debit. Omit to use the ICV custody vault for user_id.
+  optional string source_vault = 6;
+  optional base.Token token = 7;
+  CctpSpeed speed = 8;
+  // Human USDC units. Zero for Standard. Added to the source debit and sent as maxFee.
+  optional string fee_budget = 9;
+  string partner_id = 10;
+  optional string order_id = 11;
+  optional string zov_id = 12;
 }
 
 message ClaimCctpMintRequest {

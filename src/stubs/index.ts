@@ -159,9 +159,10 @@ export type {
   DisburseRequest as EvmDisburseRequest,
   AccountTxResponse,
   WithdrawState,
+  CctpRequest as EvmCctpRequest,
 } from "./evm";
 
-export { FeeDenom as EvmFeeDenom } from "./evm";
+export { FeeDenom as EvmFeeDenom, CctpSpeed as EvmCctpSpeed } from "./evm";
 
 export type {
   CreatePoolRequest,

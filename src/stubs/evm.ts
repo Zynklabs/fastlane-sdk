@@ -112,6 +112,40 @@ export function feeDenomToJSON(object: FeeDenom): string {
   }
 }
 
+/** Atmos `CctpSpeed`. Standard = 0, Fast = 1. */
+export enum CctpSpeed {
+  STANDARD = 0,
+  FAST = 1,
+  UNRECOGNIZED = -1,
+}
+
+export function cctpSpeedFromJSON(object: any): CctpSpeed {
+  switch (object) {
+    case 0:
+    case "STANDARD":
+      return CctpSpeed.STANDARD;
+    case 1:
+    case "FAST":
+      return CctpSpeed.FAST;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return CctpSpeed.UNRECOGNIZED;
+  }
+}
+
+export function cctpSpeedToJSON(object: CctpSpeed): string {
+  switch (object) {
+    case CctpSpeed.STANDARD:
+      return "STANDARD";
+    case CctpSpeed.FAST:
+      return "FAST";
+    case CctpSpeed.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
+
 export interface GetChainByNameRequest {
   name: string;
 }
@@ -537,6 +571,31 @@ export interface DecodeEventRequest {
   chainId: number;
   signature: string;
   eventName?: string | undefined;
+}
+
+export interface CctpRequest {
+  chainId: number;
+  requestId: string;
+  /** Destination amount before Circle's fee, in human USDC units. */
+  amount: string;
+  /**
+   * Allowlisted Solana USDC account, EVM address, or 32-byte hex.
+   * Empty uses the ZOV default recipient.
+   */
+  mintRecipient: string;
+  /** ICV user id. Omit when the source is a distribution or operational vault. */
+  userId?:
+    | string
+    | undefined;
+  /** Vault to debit. Omit to use the ICV custody vault for user_id. */
+  sourceVault?: string | undefined;
+  token?: Token | undefined;
+  speed: CctpSpeed;
+  /** Human USDC units. Zero for Standard. Added to the source debit and sent as maxFee. */
+  feeBudget?: string | undefined;
+  partnerId: string;
+  orderId?: string | undefined;
+  zovId?: string | undefined;
 }
 
 export interface ClaimCctpMintRequest {
@@ -7704,6 +7763,291 @@ export const DecodeEventRequest: MessageFns<DecodeEventRequest> = {
   },
 };
 
+function createBaseCctpRequest(): CctpRequest {
+  return {
+    chainId: 0,
+    requestId: "",
+    amount: "",
+    mintRecipient: "",
+    userId: undefined,
+    sourceVault: undefined,
+    token: undefined,
+    speed: 0,
+    feeBudget: undefined,
+    partnerId: "",
+    orderId: undefined,
+    zovId: undefined,
+  };
+}
+
+export const CctpRequest: MessageFns<CctpRequest> = {
+  encode(message: CctpRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.chainId !== 0) {
+      writer.uint32(8).uint32(message.chainId);
+    }
+    if (message.requestId !== "") {
+      writer.uint32(18).string(message.requestId);
+    }
+    if (message.amount !== "") {
+      writer.uint32(26).string(message.amount);
+    }
+    if (message.mintRecipient !== "") {
+      writer.uint32(34).string(message.mintRecipient);
+    }
+    if (message.userId !== undefined) {
+      writer.uint32(42).string(message.userId);
+    }
+    if (message.sourceVault !== undefined) {
+      writer.uint32(50).string(message.sourceVault);
+    }
+    if (message.token !== undefined) {
+      writer.uint32(56).int32(message.token);
+    }
+    if (message.speed !== 0) {
+      writer.uint32(64).int32(message.speed);
+    }
+    if (message.feeBudget !== undefined) {
+      writer.uint32(74).string(message.feeBudget);
+    }
+    if (message.partnerId !== "") {
+      writer.uint32(82).string(message.partnerId);
+    }
+    if (message.orderId !== undefined) {
+      writer.uint32(90).string(message.orderId);
+    }
+    if (message.zovId !== undefined) {
+      writer.uint32(98).string(message.zovId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CctpRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCctpRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.chainId = reader.uint32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.requestId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.amount = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.mintRecipient = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.userId = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.sourceVault = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.token = reader.int32() as any;
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.speed = reader.int32() as any;
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.feeBudget = reader.string();
+          continue;
+        }
+        case 10: {
+          if (tag !== 82) {
+            break;
+          }
+
+          message.partnerId = reader.string();
+          continue;
+        }
+        case 11: {
+          if (tag !== 90) {
+            break;
+          }
+
+          message.orderId = reader.string();
+          continue;
+        }
+        case 12: {
+          if (tag !== 98) {
+            break;
+          }
+
+          message.zovId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CctpRequest {
+    return {
+      chainId: isSet(object.chainId)
+        ? globalThis.Number(object.chainId)
+        : isSet(object.chain_id)
+        ? globalThis.Number(object.chain_id)
+        : 0,
+      requestId: isSet(object.requestId)
+        ? globalThis.String(object.requestId)
+        : isSet(object.request_id)
+        ? globalThis.String(object.request_id)
+        : "",
+      amount: isSet(object.amount) ? globalThis.String(object.amount) : "",
+      mintRecipient: isSet(object.mintRecipient)
+        ? globalThis.String(object.mintRecipient)
+        : isSet(object.mint_recipient)
+        ? globalThis.String(object.mint_recipient)
+        : "",
+      userId: isSet(object.userId)
+        ? globalThis.String(object.userId)
+        : isSet(object.user_id)
+        ? globalThis.String(object.user_id)
+        : undefined,
+      sourceVault: isSet(object.sourceVault)
+        ? globalThis.String(object.sourceVault)
+        : isSet(object.source_vault)
+        ? globalThis.String(object.source_vault)
+        : undefined,
+      token: isSet(object.token) ? tokenFromJSON(object.token) : undefined,
+      speed: isSet(object.speed) ? cctpSpeedFromJSON(object.speed) : 0,
+      feeBudget: isSet(object.feeBudget)
+        ? globalThis.String(object.feeBudget)
+        : isSet(object.fee_budget)
+        ? globalThis.String(object.fee_budget)
+        : undefined,
+      partnerId: isSet(object.partnerId)
+        ? globalThis.String(object.partnerId)
+        : isSet(object.partner_id)
+        ? globalThis.String(object.partner_id)
+        : "",
+      orderId: isSet(object.orderId)
+        ? globalThis.String(object.orderId)
+        : isSet(object.order_id)
+        ? globalThis.String(object.order_id)
+        : undefined,
+      zovId: isSet(object.zovId)
+        ? globalThis.String(object.zovId)
+        : isSet(object.zov_id)
+        ? globalThis.String(object.zov_id)
+        : undefined,
+    };
+  },
+
+  toJSON(message: CctpRequest): unknown {
+    const obj: any = {};
+    if (message.chainId !== 0) {
+      obj.chainId = Math.round(message.chainId);
+    }
+    if (message.requestId !== "") {
+      obj.requestId = message.requestId;
+    }
+    if (message.amount !== "") {
+      obj.amount = message.amount;
+    }
+    if (message.mintRecipient !== "") {
+      obj.mintRecipient = message.mintRecipient;
+    }
+    if (message.userId !== undefined) {
+      obj.userId = message.userId;
+    }
+    if (message.sourceVault !== undefined) {
+      obj.sourceVault = message.sourceVault;
+    }
+    if (message.token !== undefined) {
+      obj.token = tokenToJSON(message.token);
+    }
+    if (message.speed !== 0) {
+      obj.speed = cctpSpeedToJSON(message.speed);
+    }
+    if (message.feeBudget !== undefined) {
+      obj.feeBudget = message.feeBudget;
+    }
+    if (message.partnerId !== "") {
+      obj.partnerId = message.partnerId;
+    }
+    if (message.orderId !== undefined) {
+      obj.orderId = message.orderId;
+    }
+    if (message.zovId !== undefined) {
+      obj.zovId = message.zovId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<CctpRequest>, I>>(base?: I): CctpRequest {
+    return CctpRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<CctpRequest>, I>>(object: I): CctpRequest {
+    const message = createBaseCctpRequest();
+    message.chainId = object.chainId ?? 0;
+    message.requestId = object.requestId ?? "";
+    message.amount = object.amount ?? "";
+    message.mintRecipient = object.mintRecipient ?? "";
+    message.userId = object.userId ?? undefined;
+    message.sourceVault = object.sourceVault ?? undefined;
+    message.token = object.token ?? undefined;
+    message.speed = object.speed ?? 0;
+    message.feeBudget = object.feeBudget ?? undefined;
+    message.partnerId = object.partnerId ?? "";
+    message.orderId = object.orderId ?? undefined;
+    message.zovId = object.zovId ?? undefined;
+    return message;
+  },
+};
+
 function createBaseClaimCctpMintRequest(): ClaimCctpMintRequest {
   return { message: "", attestation: "", destinationChainId: undefined, expectedAmount: undefined };
 }
@@ -8433,6 +8777,19 @@ export const EvmDefinition = {
       options: {},
     },
     /**
+     * Burns USDC from an EVM ICV custody vault to a Solana ICV.
+     * The reverse burn is Orbit.Cctp, with this custody vault as mint_recipient,
+     * followed by ClaimCctpMint on the EVM side.
+     */
+    cctp: {
+      name: "Cctp",
+      requestType: CctpRequest as typeof CctpRequest,
+      requestStream: false,
+      responseType: AccountTxResponse as typeof AccountTxResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
      * CCTP V2 destination mint. Receives the message and attestation directly,
      * then calls MessageTransmitterV2.receiveMessage on the destination chain.
      */
@@ -8607,6 +8964,12 @@ export interface EvmServiceImplementation<CallContextExt = {}> {
   getTxCost(request: GetTxCostRequest, context: CallContext & CallContextExt): Promise<DeepPartial<TxCost>>;
   /** Same result as Solana decodeEvent. `signature` is the transaction hash. */
   decodeEvent(request: DecodeEventRequest, context: CallContext & CallContextExt): Promise<DeepPartial<EventData>>;
+  /**
+   * Burns USDC from an EVM ICV custody vault to a Solana ICV.
+   * The reverse burn is Orbit.Cctp, with this custody vault as mint_recipient,
+   * followed by ClaimCctpMint on the EVM side.
+   */
+  cctp(request: CctpRequest, context: CallContext & CallContextExt): Promise<DeepPartial<AccountTxResponse>>;
   /**
    * CCTP V2 destination mint. Receives the message and attestation directly,
    * then calls MessageTransmitterV2.receiveMessage on the destination chain.
@@ -8783,6 +9146,12 @@ export interface EvmClient<CallOptionsExt = {}> {
   getTxCost(request: DeepPartial<GetTxCostRequest>, options?: CallOptions & CallOptionsExt): Promise<TxCost>;
   /** Same result as Solana decodeEvent. `signature` is the transaction hash. */
   decodeEvent(request: DeepPartial<DecodeEventRequest>, options?: CallOptions & CallOptionsExt): Promise<EventData>;
+  /**
+   * Burns USDC from an EVM ICV custody vault to a Solana ICV.
+   * The reverse burn is Orbit.Cctp, with this custody vault as mint_recipient,
+   * followed by ClaimCctpMint on the EVM side.
+   */
+  cctp(request: DeepPartial<CctpRequest>, options?: CallOptions & CallOptionsExt): Promise<AccountTxResponse>;
   /**
    * CCTP V2 destination mint. Receives the message and attestation directly,
    * then calls MessageTransmitterV2.receiveMessage on the destination chain.

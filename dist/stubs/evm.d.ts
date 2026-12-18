@@ -26,6 +26,14 @@ declare enum FeeDenom {
 }
 declare function feeDenomFromJSON(object: any): FeeDenom;
 declare function feeDenomToJSON(object: FeeDenom): string;
+/** Atmos `CctpSpeed`. Standard = 0, Fast = 1. */
+declare enum CctpSpeed {
+    STANDARD = 0,
+    FAST = 1,
+    UNRECOGNIZED = -1
+}
+declare function cctpSpeedFromJSON(object: any): CctpSpeed;
+declare function cctpSpeedToJSON(object: CctpSpeed): string;
 interface GetChainByNameRequest {
     name: string;
 }
@@ -451,6 +459,29 @@ interface DecodeEventRequest {
     eventName?: string | undefined;
 }
 declare const DecodeEventRequest: MessageFns<DecodeEventRequest>;
+interface CctpRequest {
+    chainId: number;
+    requestId: string;
+    /** Destination amount before Circle's fee, in human USDC units. */
+    amount: string;
+    /**
+     * Allowlisted Solana USDC account, EVM address, or 32-byte hex.
+     * Empty uses the ZOV default recipient.
+     */
+    mintRecipient: string;
+    /** ICV user id. Omit when the source is a distribution or operational vault. */
+    userId?: string | undefined;
+    /** Vault to debit. Omit to use the ICV custody vault for user_id. */
+    sourceVault?: string | undefined;
+    token?: Token | undefined;
+    speed: CctpSpeed;
+    /** Human USDC units. Zero for Standard. Added to the source debit and sent as maxFee. */
+    feeBudget?: string | undefined;
+    partnerId: string;
+    orderId?: string | undefined;
+    zovId?: string | undefined;
+}
+declare const CctpRequest: MessageFns<CctpRequest>;
 interface ClaimCctpMintRequest {
     /** The raw CCTP message bytes (hex-encoded) from the source chain burn event. */
     message: string;
@@ -881,6 +912,19 @@ declare const EvmDefinition: {
             readonly options: {};
         };
         /**
+         * Burns USDC from an EVM ICV custody vault to a Solana ICV.
+         * The reverse burn is Orbit.Cctp, with this custody vault as mint_recipient,
+         * followed by ClaimCctpMint on the EVM side.
+         */
+        readonly cctp: {
+            readonly name: "Cctp";
+            readonly requestType: typeof CctpRequest;
+            readonly requestStream: false;
+            readonly responseType: typeof AccountTxResponse;
+            readonly responseStream: false;
+            readonly options: {};
+        };
+        /**
          * CCTP V2 destination mint. Receives the message and attestation directly,
          * then calls MessageTransmitterV2.receiveMessage on the destination chain.
          */
@@ -962,6 +1006,12 @@ interface EvmServiceImplementation<CallContextExt = {}> {
     /** Same result as Solana decodeEvent. `signature` is the transaction hash. */
     decodeEvent(request: DecodeEventRequest, context: CallContext & CallContextExt): Promise<DeepPartial<EventData>>;
     /**
+     * Burns USDC from an EVM ICV custody vault to a Solana ICV.
+     * The reverse burn is Orbit.Cctp, with this custody vault as mint_recipient,
+     * followed by ClaimCctpMint on the EVM side.
+     */
+    cctp(request: CctpRequest, context: CallContext & CallContextExt): Promise<DeepPartial<AccountTxResponse>>;
+    /**
      * CCTP V2 destination mint. Receives the message and attestation directly,
      * then calls MessageTransmitterV2.receiveMessage on the destination chain.
      */
@@ -1035,6 +1085,12 @@ interface EvmClient<CallOptionsExt = {}> {
     /** Same result as Solana decodeEvent. `signature` is the transaction hash. */
     decodeEvent(request: DeepPartial<DecodeEventRequest>, options?: CallOptions & CallOptionsExt): Promise<EventData>;
     /**
+     * Burns USDC from an EVM ICV custody vault to a Solana ICV.
+     * The reverse burn is Orbit.Cctp, with this custody vault as mint_recipient,
+     * followed by ClaimCctpMint on the EVM side.
+     */
+    cctp(request: DeepPartial<CctpRequest>, options?: CallOptions & CallOptionsExt): Promise<AccountTxResponse>;
+    /**
      * CCTP V2 destination mint. Receives the message and attestation directly,
      * then calls MessageTransmitterV2.receiveMessage on the destination chain.
      */
@@ -1059,4 +1115,4 @@ interface MessageFns<T> {
     fromPartial<I extends Exact<DeepPartial<T>, I>>(object: I): T;
 }
 
-export { AccountTxResponse, AllChains, AllTokens, BeneficiaryRequest, BeneficiaryState, BorrowRequest, CctpRecipient, CctpRecipientDecisionRequest, CctpRecipientUpdateState, ChainDetails, ChainRequest, ClaimCctpMintRequest, ClaimCctpMintResponse, CliffActionRequest, CliffState, CloseOrderRequest, CloseOrderResponse, CreateOrderRequest, DecodeEventRequest, type DeepPartial, DepositRequest, DisburseRequest, type EvmClient, EvmDefinition, type EvmServiceImplementation, type Exact, FeeDenom, GetAllChainsRequest, GetAllTokensRequest, GetCctpRecipientUpdateRequest, GetChainByIdRequest, GetChainByNameRequest, GetPdaRequest, GetPdvRequest, GetTokenDetailsRequest, GetTxCostRequest, GetWalletUpdateRequest, GetWithdrawRequestRequest, type MessageFns, MetaArg, OrderRef, OrderTxResponse, OvaultCctpRecipientRequest, PdaResponse, PdvResponse, PledgeRequest, PositionArgs, RegisterUserRequest, RepayRequest, ReplenishOrderRequest, RequestCctpRecipientUpdateRequest, RequestWalletUpdateRequest, RevokeUserRequest, TokenDetails, TokenMintState, TransferRequest, UpdateCliffPeriodRequest, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWhitelistedTokenMintRequest, UserState, UserType, VerifyUserRequest, WalletUpdateDecisionRequest, WalletUpdateHash, WalletUpdateState, WhitelistAction, WhitelistState, WithdrawActionRequest, WithdrawRequest, WithdrawState, feeDenomFromJSON, feeDenomToJSON, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };
+export { AccountTxResponse, AllChains, AllTokens, BeneficiaryRequest, BeneficiaryState, BorrowRequest, CctpRecipient, CctpRecipientDecisionRequest, CctpRecipientUpdateState, CctpRequest, CctpSpeed, ChainDetails, ChainRequest, ClaimCctpMintRequest, ClaimCctpMintResponse, CliffActionRequest, CliffState, CloseOrderRequest, CloseOrderResponse, CreateOrderRequest, DecodeEventRequest, type DeepPartial, DepositRequest, DisburseRequest, type EvmClient, EvmDefinition, type EvmServiceImplementation, type Exact, FeeDenom, GetAllChainsRequest, GetAllTokensRequest, GetCctpRecipientUpdateRequest, GetChainByIdRequest, GetChainByNameRequest, GetPdaRequest, GetPdvRequest, GetTokenDetailsRequest, GetTxCostRequest, GetWalletUpdateRequest, GetWithdrawRequestRequest, type MessageFns, MetaArg, OrderRef, OrderTxResponse, OvaultCctpRecipientRequest, PdaResponse, PdvResponse, PledgeRequest, PositionArgs, RegisterUserRequest, RepayRequest, ReplenishOrderRequest, RequestCctpRecipientUpdateRequest, RequestWalletUpdateRequest, RevokeUserRequest, TokenDetails, TokenMintState, TransferRequest, UpdateCliffPeriodRequest, UpdateMaxPrincipalRequest, UpdatePartnerWhitelistRequest, UpdateWhitelistedTokenMintRequest, UserState, UserType, VerifyUserRequest, WalletUpdateDecisionRequest, WalletUpdateHash, WalletUpdateState, WhitelistAction, WhitelistState, WithdrawActionRequest, WithdrawRequest, WithdrawState, cctpSpeedFromJSON, cctpSpeedToJSON, feeDenomFromJSON, feeDenomToJSON, protobufPackage, userTypeFromJSON, userTypeToJSON, whitelistActionFromJSON, whitelistActionToJSON };
