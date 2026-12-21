@@ -30,7 +30,7 @@
     "proto:gen": "protoc --plugin=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=src/stubs --ts_proto_opt=outputServices=nice-grpc,outputServices=generic-definitions,env=node,useOptionals=messages,snakeToCamel=true -I ./proto proto/*.proto"
   },
   "devDependencies": {
-    "@solana/web3.js": "^1.95.0",
+    "@solana/web3.js": "^3.0.0",
     "@zynk/fastlane": "github:Zynklabs/fastlane-sdk",
     "ts-node": "^10.9.2",
     "ts-proto": "^2.11.5",
